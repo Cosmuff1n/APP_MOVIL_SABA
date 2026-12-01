@@ -30,7 +30,7 @@ replay_pid*
 .env
 
 #built application files
-*.apk
+#*.apk
 *.ap_
 *.aab
 
