@@ -1,24 +1,11 @@
 package com.example.appsaba.ui.incidents
 
 import android.widget.Toast
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import com.example.appsaba.domain.model.Parking
-import com.example.appsaba.domain.model.Service
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,34 +20,51 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.appsaba.ui.theme.AppSabaTheme
 import androidx.lifecycle.viewmodel.compose.viewModel
-
-// colores
+import com.example.appsaba.domain.model.AppRole
+import com.example.appsaba.domain.model.Parking
+import com.example.appsaba.domain.model.Service
+import com.example.appsaba.ui.theme.AppSabaTheme
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 internal val BluePrimary = Color(0xFF0B6FB8)
 internal val BlueDark = Color(0xFF0A5A94)
@@ -69,18 +73,20 @@ internal val BlueBorder = Color(0xFFBFDDF1)
 internal val ScreenBg = Color(0xFFF5F7FA)
 internal val TextDark = Color(0xFF111827)
 internal val TextMuted = Color(0xFF6B7280)
-internal val FieldBorder = Color(0xFFD9E2EC)
-internal val WarnBg = Color(0xFFFFF6DD)
-internal val WarnBorder = Color(0xFFF2B01E)
-internal val WarnDot = Color(0xFFF2B01E)
-internal val DangerDot = Color(0xFFE5484D)
-internal val SuccessGreen = Color(0xFF1E9E6A)
-internal val SuccessBg = Color(0xFFE6F6EF)
+internal val FieldBorder = Color(0xFFE5E7EB)
+internal val DangerDot = Color(0xFFEF4444)
+internal val WarnDot = Color(0xFFF59E0B)
+internal val WarnBg = Color(0xFFFFFBEB)
+internal val WarnBorder = Color(0xFFFDE68A)
+internal val SuccessGreen = Color(0xFF10B981)
+internal val SuccessBg = Color(0xFFECFDF5)
 
-// Pantalla: el diseño de tu compañero queda intacto; los datos y las acciones
-// provienen de IncidentViewModel y la interfaz IncidentRepository (Room).
 @Composable
-fun IncidentScreen(cognitoAccessToken: String? = null) {
+fun IncidentScreen(
+    cognitoAccessToken: String? = null,
+    userRole: AppRole = AppRole.ADMIN,
+    onLogout: () -> Unit = {}
+) {
     val context = LocalContext.current
     val model: IncidentViewModel = viewModel()
     val uiState by model.uiState.collectAsStateWithLifecycle()
@@ -93,7 +99,6 @@ fun IncidentScreen(cognitoAccessToken: String? = null) {
     val busy = uiState.busy || uiState.remoteBusy
     val showSheet = uiState.isReportSheetVisible
 
-    // Elegir un parking real y no mostrar datos cruzados cuando cambie.
     LaunchedEffect(parkings, selectedId) {
         val valid = selectedId?.takeIf { id -> parkings.any { it.id == id } }
         val target = valid ?: parkings.firstOrNull()?.id
@@ -107,7 +112,6 @@ fun IncidentScreen(cognitoAccessToken: String? = null) {
     }
     val selected = parkings.firstOrNull { it.id == selectedId }
     val services = allServices.filter { it.parkingId == selectedId }
-    // El ViewModel ya filtra Room por id local y BFF por remoteId de Parking.
     val incidents = allIncidents
     val incidentByTicketId = incidents.associateBy { incident ->
         incident.remoteId?.let { "remote:$it" } ?: incident.id.toString()
@@ -126,10 +130,15 @@ fun IncidentScreen(cognitoAccessToken: String? = null) {
             },
             observaciones = incident.description,
             activo = !incident.isResolved,
-            isRemote = incident.remoteId != null
+            isRemote = incident.remoteId != null,
+            resolvedByName = incident.resolvedByName,
+            resolutionDescription = incident.resolutionDescription,
+            resolvedAt = incident.resolvedAt
         )
     }
     IncidentsContent(
+        userRole = userRole,
+        onLogout = onLogout,
         tickets = tickets,
         showSheet = showSheet,
         onOpenSheet = model::openSheet,
@@ -172,6 +181,8 @@ fun IncidentScreen(cognitoAccessToken: String? = null) {
 
 @Composable
 internal fun IncidentsContent(
+    userRole: AppRole = AppRole.ADMIN,
+    onLogout: () -> Unit = {},
     tickets: List<Ticket>,
     showSheet: Boolean,
     onOpenSheet: () -> Unit,
@@ -200,7 +211,7 @@ internal fun IncidentsContent(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item { IncidentsHeader(parkingName) }
+        item { IncidentsHeader(parkingName, userRole, onLogout) }
         if (parkings.size > 1) {
             item {
                 Row(
@@ -235,17 +246,11 @@ internal fun IncidentsContent(
             }
         }
         item { OperationalBanner(activos) }
-        if (allowLocalReport) {
+
+        if (allowLocalReport && (userRole == AppRole.ADMIN || userRole == AppRole.PARKING_LEADER)) {
             item { ReportButton(onClick = onOpenSheet) }
-        } else {
-            item {
-                Text(
-                    "Registro remoto pendiente de correspondencia válida de serviceId; el formulario local no se usa para este parking.",
-                    fontSize = 12.sp,
-                    color = TextMuted
-                )
-            }
         }
+
         item {
             Column {
                 Text(
@@ -270,6 +275,7 @@ internal fun IncidentsContent(
         } else {
             items(tickets, key = { it.id }) { ticket ->
                 TicketItem(
+                    userRole = userRole,
                     ticket = ticket,
                     onResolve = onResolveTicket,
                     onDelete = onDeleteTicket,
@@ -279,7 +285,6 @@ internal fun IncidentsContent(
         }
     }
 
-    // Comenta este bloque si todavía no creas ReportIncidentSheet.kt
     if (showSheet) {
         ReportIncidentSheet(
             onDismiss = onCloseSheet,
@@ -290,7 +295,7 @@ internal fun IncidentsContent(
 }
 
 @Composable
-private fun IncidentsHeader(parkingName: String) {
+private fun IncidentsHeader(parkingName: String, userRole: AppRole, onLogout: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -304,14 +309,13 @@ private fun IncidentsHeader(parkingName: String) {
                 letterSpacing = 1.sp
             )
             Text(
-                "Incidencias",
-                fontSize = 26.sp,
+                "Incidencias (${userRole.label})",
+                fontSize = 20.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = TextDark
             )
         }
 
-        // Campana de notificaciones con punto rojo
         Box(
             modifier = Modifier
                 .size(40.dp)
@@ -333,15 +337,12 @@ private fun IncidentsHeader(parkingName: String) {
 
         Spacer(Modifier.width(8.dp))
 
-        // Avatar con iniciales (luego vendrá del usuario de Cognito)
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(BluePrimary),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("CD", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        IconButton(onClick = onLogout) {
+            Icon(
+                Icons.AutoMirrored.Filled.ExitToApp,
+                contentDescription = "Cerrar sesión",
+                tint = DangerDot
+            )
         }
     }
 }
@@ -486,6 +487,7 @@ private fun EmptyState() {
 
 @Composable
 private fun TicketItem(
+    userRole: AppRole = AppRole.ADMIN,
     ticket: Ticket,
     onResolve: (Ticket, String, String) -> Unit,
     onDelete: (Ticket) -> Unit,
@@ -495,6 +497,7 @@ private fun TicketItem(
     var showDelete by remember(ticket.id) { mutableStateOf(false) }
     var resolver by remember(ticket.id) { mutableStateOf("") }
     var solution by remember(ticket.id) { mutableStateOf("") }
+
     val dotColor = if (!ticket.activo) SuccessGreen else when (ticket.estado) {
         EstadoEquipo.FUNCIONAL -> SuccessGreen
         EstadoEquipo.DEGRADADO -> WarnDot
@@ -534,14 +537,44 @@ private fun TicketItem(
                 Spacer(Modifier.height(6.dp))
                 Text(ticket.observaciones, fontSize = 13.sp, color = TextDark)
             }
-            // Misma acción de resolver; el ViewModel decide Room o BFF según remoteId.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (ticket.activo) {
-                    TextButton(enabled = !busy, onClick = { showResolve = true }) {
-                        Text("Resolver")
+
+            if (!ticket.activo) {
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(SuccessBg)
+                        .padding(8.dp)
+                ) {
+                    Column {
+                        val dateFormatted = ticket.resolvedAt?.let {
+                            SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(it))
+                        } ?: "Fecha desconocida"
+                        Text(
+                            "Resuelto por: ${ticket.resolvedByName.orEmpty().ifBlank { "Técnico de Mantenimiento" }} ($dateFormatted)",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = SuccessGreen
+                        )
+                        if (!ticket.resolutionDescription.isNullOrBlank()) {
+                            Text(
+                                "Solución: ${ticket.resolutionDescription}",
+                                fontSize = 11.sp,
+                                color = TextDark
+                            )
+                        }
                     }
                 }
-                if (!ticket.isRemote) {
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (ticket.activo && (userRole == AppRole.ADMIN || userRole == AppRole.MAINTENANCE_TEAM)) {
+                    TextButton(enabled = !busy, onClick = { showResolve = true }) {
+                        Text("Resolver con horario")
+                    }
+                }
+                if (!ticket.isRemote && userRole == AppRole.ADMIN) {
                     TextButton(enabled = !busy, onClick = { showDelete = true }) {
                         Text("Eliminar ticket", color = DangerDot)
                     }
@@ -555,15 +588,24 @@ private fun TicketItem(
             title = { Text("Resolver incidencia") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Hora de resolución: ${SimpleDateFormat("HH:mm - dd/MM/yyyy", Locale.getDefault()).format(Date())}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = BluePrimary
+                    )
                     OutlinedTextField(
                         value = resolver,
                         onValueChange = { resolver = it },
-                        label = { Text("Quién resolvió") }
+                        label = { Text("Técnico responsable") },
+                        modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = solution,
                         onValueChange = { if (it.length <= 300) solution = it },
-                        label = { Text("Qué hizo (máx. 300 caracteres)") }
+                        label = { Text("Detalle de la solución (máx. 300 caracteres)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2
                     )
                 }
             },
@@ -574,7 +616,7 @@ private fun TicketItem(
                         onResolve(ticket, resolver, solution)
                         showResolve = false
                     }
-                ) { Text("Guardar resolución") }
+                ) { Text("Marcar Resuelto") }
             },
             dismissButton = { TextButton(onClick = { showResolve = false }) { Text("Cancelar") } }
         )
