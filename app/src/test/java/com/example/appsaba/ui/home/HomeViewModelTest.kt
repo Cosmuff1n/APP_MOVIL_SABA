@@ -4,7 +4,9 @@ package com.example.appsaba.ui.home
 
 import com.example.appsaba.domain.model.Parking
 import com.example.appsaba.domain.model.Service
+import com.example.appsaba.domain.repository.IncidentRepository
 import com.example.appsaba.domain.repository.ParkingRepository
+import com.example.appsaba.domain.repository.ScheduledMaintenanceRepository
 import com.example.appsaba.domain.repository.ServiceRepository
 import com.example.appsaba.testing.MainDispatcherRule
 import io.mockk.*
@@ -22,18 +24,27 @@ class HomeViewModelTest {
     val main = MainDispatcherRule()
     private lateinit var parkings: ParkingRepository
     private lateinit var services: ServiceRepository
+    private lateinit var incidents: IncidentRepository
+    private lateinit var scheduled: ScheduledMaintenanceRepository
     private lateinit var vm: HomeViewModel
+
     private val local = Parking(id = 2, name = "Local", address = "A")
     private val remote =
         Parking(id = -7, name = "Remoto", address = "B", remoteId = 6, revision = 1)
     private val device = Service(id = 3, parkingId = 2, name = "POS", type = "pos")
+
     @Before
     fun setup() {
-        parkings = mockk(relaxed = true); services = mockk(relaxed = true)
+        parkings = mockk(relaxed = true)
+        services = mockk(relaxed = true)
+        incidents = mockk(relaxed = true)
+        scheduled = mockk(relaxed = true)
         every { parkings.observeActive() } returns MutableStateFlow(listOf(local))
         every { parkings.observeRemote() } returns MutableStateFlow(listOf(remote))
         every { services.observeByParking(any()) } returns flowOf(listOf(device))
-        vm = HomeViewModel(parkings, services)
+        every { incidents.observeByParking(any()) } returns flowOf(emptyList())
+        every { scheduled.observeByParking(any()) } returns flowOf(emptyList())
+        vm = HomeViewModel(parkings, services, incidents, scheduled)
     }
 
     @Test

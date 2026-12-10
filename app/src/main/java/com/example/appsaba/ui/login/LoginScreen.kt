@@ -32,7 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -51,7 +51,6 @@ fun LoginScreen(
     onCognitoLoginSuccess: (idToken: String, accessToken: String) -> Unit = { idToken, _ ->
         onLoginSuccess(idToken)
     },
-    // Error de Cognito que llega desde fuera (ej. MainActivity). Opcional.
     cognitoExternalError: String? = null
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -86,8 +85,6 @@ fun LoginScreen(
         onTogglePassword = viewModel::onTogglePasswordVisibility,
         onLoginClick = viewModel::onLoginClick,
         onErrorShown = viewModel::onErrorShown,
-        // Consumimos el éxito solo del login local antes de navegar.
-        // Cognito utiliza onCognitoLoginSuccess por separado.
         onLoginSuccess = { t ->
             viewModel.onLoginConsumed()
             onLoginSuccess(t)
@@ -137,12 +134,13 @@ fun LoginContent(
         ) {
             if (BuildConfig.DEBUG) {
                 Text(
-                    "MODO PRUEBA (sin conexión a Internet)",
+                    "CUENTAS DE PRUEBA (Clave: Password123)",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "RUT: 12.345.678-5   |   Clave: Password123",
+                    "Admin: 11.111.111-1   |   Jefe: 22.222.222-2   |   Mantención: 33.333.333-3",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -150,7 +148,7 @@ fun LoginContent(
             OutlinedTextField(
                 value = state.rut,
                 onValueChange = onRutChange,
-                label = { Text("RUT") },
+                label = { Text("RUT o Correo de prueba") },
                 singleLine = true,
                 isError = state.rutError != null,
                 supportingText = { state.rutError?.let { Text(it) } },
@@ -206,7 +204,6 @@ fun LoginContent(
                 }
             }
 
-            // Prueba real de Cognito; se mantiene independiente del login simulado.
             if (onCognitoClick != null) {
                 OutlinedButton(
                     onClick = onCognitoClick,
@@ -237,7 +234,7 @@ fun LoginContent(
 private fun LoginContentPreview() {
     AppSabaTheme {
         LoginContent(
-            state = LoginUiState(rut = "12.345.678-5", password = "Password123"),
+            state = LoginUiState(rut = "11.111.111-1", password = "Password123"),
             onRutChange = {},
             onPasswordChange = {},
             onTogglePassword = {},

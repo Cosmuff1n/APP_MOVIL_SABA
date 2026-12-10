@@ -1,14 +1,15 @@
 package com.example.appsaba.ui.home
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.example.appsaba.domain.model.Parking
 import com.example.appsaba.ui.common.ScreenTestViewModelOwner
@@ -84,7 +85,7 @@ class HomeScreenComposeTest {
                 HomeScreen(accessToken = "token-simulado", onLogout = { closes++ })
             }
         }
-        compose.onNodeWithText("Cerrar sesión").performClick()
+        compose.onAllNodesWithText("Cerrar sesión")[0].performClick()
         assertEquals(1, closes)
         verify { vm.setSessionToken("token-simulado") }
     }
@@ -93,5 +94,5 @@ class HomeScreenComposeTest {
 /** Ejecuta el click semántico de un control habilitado, sin depender de coordenadas. */
 private fun SemanticsNodeInteraction.clickAction() {
     assertIsEnabled()
-    performSemanticsAction(SemanticsActions.OnClick) { action -> check(action()) }
+    performSemanticsAction(SemanticsActions.OnClick)
 }

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import com.example.appsaba.domain.model.AppRole
 import com.example.appsaba.domain.model.Parking
 import com.example.appsaba.ui.common.ScreenTestViewModelOwner
 import io.mockk.every
@@ -26,7 +27,14 @@ class IncidentScreenComposeTest {
     @Test fun vacioMuestraHistorialYPermiteAbrirFormulario() {
         var opens = 0
         compose.setContent {
-            IncidentsContent(emptyList(), false, { opens++ }, {}, {})
+            IncidentsContent(
+                userRole = AppRole.ADMIN,
+                tickets = emptyList(),
+                showSheet = false,
+                onOpenSheet = { opens++ },
+                onCloseSheet = {},
+                onCreateTicket = {}
+            )
         }
         compose.onNodeWithText("Todos los tickets").assertExists()
         compose.onNodeWithText("Reportar incidencia").performClick()
@@ -35,7 +43,15 @@ class IncidentScreenComposeTest {
 
     @Test fun sinCorrespondenciaRemotaOcultaFormularioLocal() {
         compose.setContent {
-            IncidentsContent(emptyList(), false, {}, {}, {}, allowLocalReport = false)
+            IncidentsContent(
+                userRole = AppRole.ADMIN,
+                tickets = emptyList(),
+                showSheet = false,
+                onOpenSheet = {},
+                onCloseSheet = {},
+                onCreateTicket = {},
+                allowLocalReport = false
+            )
         }
         compose.onNodeWithText("Reportar incidencia").assertDoesNotExist()
     }
@@ -44,8 +60,17 @@ class IncidentScreenComposeTest {
         val parkings = listOf(Parking(id = 1, name = "Norte", address = "A"), Parking(id = 2, name = "Sur", address = "B"))
         var selected: Long? = null
         compose.setContent {
-            IncidentsContent(emptyList(), false, {}, {}, {}, parkings = parkings,
-                selectedParkingId = 1, onSelectParking = { selected = it })
+            IncidentsContent(
+                userRole = AppRole.ADMIN,
+                tickets = emptyList(),
+                showSheet = false,
+                onOpenSheet = {},
+                onCloseSheet = {},
+                onCreateTicket = {},
+                parkings = parkings,
+                selectedParkingId = 1,
+                onSelectParking = { selected = it }
+            )
         }
         compose.onNodeWithText("Sur").performClick()
         assertEquals(2L, selected)
@@ -54,8 +79,16 @@ class IncidentScreenComposeTest {
     @Test fun actualizarBffInvocaCallback() {
         var refreshes = 0
         compose.setContent {
-            IncidentsContent(emptyList(), false, {}, {}, {}, remoteAvailable = true,
-                onRefreshRemote = { refreshes++ })
+            IncidentsContent(
+                userRole = AppRole.ADMIN,
+                tickets = emptyList(),
+                showSheet = false,
+                onOpenSheet = {},
+                onCloseSheet = {},
+                onCreateTicket = {},
+                remoteAvailable = true,
+                onRefreshRemote = { refreshes++ }
+            )
         }
         compose.onNodeWithText("Actualizar").performClick()
         assertEquals(1, refreshes)
@@ -67,7 +100,7 @@ class IncidentScreenComposeTest {
         val owner = ScreenTestViewModelOwner(vm)
         compose.setContent {
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-                IncidentScreen(cognitoAccessToken = null)
+                IncidentScreen(cognitoAccessToken = null, userRole = AppRole.ADMIN)
             }
         }
         compose.onNodeWithText("Todos los tickets").assertExists()

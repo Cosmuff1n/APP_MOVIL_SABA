@@ -3,10 +3,13 @@ package com.example.appsaba.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.appsaba.core.jwt.JwtDecoder
+import com.example.appsaba.domain.repository.IncidentRepository
 import com.example.appsaba.domain.repository.ParkingRepository
+import com.example.appsaba.domain.repository.ScheduledMaintenanceRepository
 import com.example.appsaba.domain.repository.ServiceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,22 +17,21 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.CancellationException
-import retrofit2.HttpException
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
-// Aquí el token recibe los repositorios para leer estacionamientos y servicios desde Room.
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val parkings: ParkingRepository,
-    private val services: ServiceRepository
+    private val services: ServiceRepository,
+    private val incidentsRepository: IncidentRepository,
+    private val scheduledRepository: ScheduledMaintenanceRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
-    // Id del parking elegido
     private val selectedParkingId = MutableStateFlow<Long?>(null)
     private var activeRemoteToken: String? = null
 
@@ -39,7 +41,7 @@ class HomeViewModel @Inject constructor(
                 _uiState.update { it.copy(remoteParkings = cached) }
             }
         }
-        // 2) Lista de parkings activos. Room avisa solo cuando algo cambia (Flow).
+
         viewModelScope.launch {
             parkings.observeActive().collect { list ->
                 val current = _uiState.value.selectedParkingId
@@ -49,18 +51,35 @@ class HomeViewModel @Inject constructor(
             }
         }
 
-        // 3) Servicios del parking elegido (barreras, LPR, POS, cajeros).
         viewModelScope.launch {
             selectedParkingId.flatMapLatest { id ->
                 if (id == null) flowOf(emptyList())
                 else services.observeByParking(id)
-            }.collect { services ->
-                _uiState.update { it.copy(services = services) }
+            }.collect { servicesList ->
+                _uiState.update { it.copy(services = servicesList) }
+            }
+        }
+
+        viewModelScope.launch {
+            selectedParkingId.flatMapLatest { id ->
+                if (id == null) flowOf(emptyList())
+                else incidentsRepository.observeByParking(id)
+            }.collect { incidentList ->
+                val activeCount = incidentList.count { !it.isResolved }
+                _uiState.update { it.copy(activeIncidentsCount = activeCount) }
+            }
+        }
+
+        viewModelScope.launch {
+            selectedParkingId.flatMapLatest { id ->
+                if (id == null) flowOf(emptyList())
+                else scheduledRepository.observeByParking(id)
+            }.collect { scheduledList ->
+                _uiState.update { it.copy(scheduledMaintenancesCount = scheduledList.size) }
             }
         }
     }
 
-    /** El token sigue en MainActivity: Home solo lee sus claims para mostrarlos. */
     fun setSessionToken(token: String) {
         JwtDecoder.decode(token)
             .onSuccess { user -> _uiState.update { it.copy(user = user, decodeError = null) } }
@@ -80,7 +99,8 @@ class HomeViewModel @Inject constructor(
             try {
                 operation(token)
                 _uiState.update { it.copy(remoteFeedback = "Sincronizacion correcta con BFF") }
-            } catch (cancelled: CancellationException) { throw cancelled
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: HttpException) {
                 val msg = when (error.code()) {
                     401 -> "Autenticacion rechazada (HTTP 401). Comprueba Cognito en el BFF y los microservicios."
@@ -110,4 +130,3 @@ class HomeViewModel @Inject constructor(
         _uiState.update { it.copy(selectedParkingId = id) }
     }
 }
-
