@@ -3,7 +3,8 @@ package com.example.saba.bff.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.Customizer;
+import jakarta.servlet.DispatcherType;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -13,6 +14,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 
 @Configuration
 public class SecurityConfig {
@@ -21,9 +23,30 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(a -> a.anyRequest().authenticated())
-                .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
+                .authorizeHttpRequests(authorize -> authorize
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/parking", "/api/parking/*")
+                        .hasAnyRole("CUSTOMER", "ADMIN", "PARKING_LEADER", "MAINTENANCE_TEAM")
+                        .requestMatchers(HttpMethod.POST, "/api/parking").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/parking/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/parking/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/incidents", "/api/incidents/*")
+                        .hasAnyRole("ADMIN", "PARKING_LEADER", "MAINTENANCE_TEAM")
+                        .requestMatchers(HttpMethod.POST, "/api/incidents")
+                        .hasAnyRole("ADMIN", "PARKING_LEADER", "MAINTENANCE_TEAM")
+                        .requestMatchers(HttpMethod.PUT, "/api/incidents/*")
+                        .hasAnyRole("ADMIN", "PARKING_LEADER", "MAINTENANCE_TEAM")
+                        .anyRequest().denyAll())
+                .oauth2ResourceServer(resource -> resource.jwt(jwt ->
+                        jwt.jwtAuthenticationConverter(cognitoAuthenticationConverter())))
                 .build();
+    }
+
+    @Bean
+    JwtAuthenticationConverter cognitoAuthenticationConverter() {
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(new CognitoRoleConverter());
+        return converter;
     }
 
     @Bean
@@ -31,10 +54,11 @@ public class SecurityConfig {
             @Value("${saba.security.cognito.issuer-uri:}") String issuerUri,
             @Value("${saba.security.cognito.client-id:}") String clientId) {
         // Fail closed: ni anónimo ni bypass de JWT cuando falta la configuración.
-        if (issuerUri == null || issuerUri.isBlank()) {
+        if (issuerUri == null || issuerUri.isBlank()
+                || clientId == null || clientId.isBlank()) {
             return token -> {
                 throw new BadJwtException(
-                        "Configure COGNITO_ISSUER_URI para acceder a la API del BFF");
+                        "Configure COGNITO_ISSUER_URI y COGNITO_APP_CLIENT_ID para acceder a la API del BFF");
             };
         }
         String issuer = issuerUri.replaceAll("/+$", "");
