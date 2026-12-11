@@ -1,5 +1,8 @@
 package com.example.appsaba.ui.incidents
 
+import com.example.appsaba.ui.theme.operationalSuccessColor
+import com.example.appsaba.ui.theme.operationalWarningColor
+import com.example.appsaba.ui.theme.operationalErrorColor
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -29,7 +32,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -59,7 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -79,23 +80,6 @@ import com.example.appsaba.ui.theme.AppSabaTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-// colores
-
-internal val BluePrimary = Color(0xFF0B6FB8)
-internal val BlueDark = Color(0xFF0A5A94)
-internal val BlueSoft = Color(0xFFEAF4FB)
-internal val BlueBorder = Color(0xFFBFDDF1)
-internal val ScreenBg = Color(0xFFF5F7FA)
-internal val TextDark = Color(0xFF111827)
-internal val TextMuted = Color(0xFF6B7280)
-internal val FieldBorder = Color(0xFFD9E2EC)
-internal val WarnBg = Color(0xFFFFF6DD)
-internal val WarnBorder = Color(0xFFF2B01E)
-internal val WarnDot = Color(0xFFF2B01E)
-internal val DangerDot = Color(0xFFE5484D)
-internal val SuccessGreen = Color(0xFF1E9E6A)
-internal val SuccessBg = Color(0xFFE6F6EF)
 
 // Presentación del módulo de incidencias; las operaciones pertenecen al ViewModel.
 @Composable
@@ -225,9 +209,9 @@ internal fun IncidentsContent(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(ScreenBg),
+            .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { IncidentsHeader(parkingName) }
         if (parkings.size > 1) {
@@ -253,14 +237,14 @@ internal fun IncidentsContent(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "BFF · Consulta integrada",
-                        color = TextMuted,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = onRefreshRemote, enabled = !remoteBusy) {
                         Text(if (remoteBusy) "Consultando..." else "Actualizar")
                     }
                 }
-                remoteFeedback?.let { Text(it, fontSize = 12.sp, color = TextMuted) }
+                remoteFeedback?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
         item { OperationalBanner(activos) }
@@ -276,7 +260,7 @@ internal fun IncidentsContent(
                         else -> "No hay equipos disponibles en el catálogo remoto. Registra uno en Mantención y actualiza."
                     },
                     fontSize = 12.sp,
-                    color = TextMuted
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -286,7 +270,7 @@ internal fun IncidentsContent(
                     "HISTORIAL DEL EQUIPO",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = TextMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     letterSpacing = 1.sp
                 )
                 Spacer(Modifier.height(4.dp))
@@ -294,7 +278,7 @@ internal fun IncidentsContent(
                     "Todos los tickets",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = TextDark
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }
@@ -333,58 +317,20 @@ internal fun IncidentsContent(
 
 @Composable
 private fun IncidentsHeader(parkingName: String) {
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                parkingName.uppercase(),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = BluePrimary,
-                letterSpacing = 1.sp
-            )
-            Text(
-                "Incidencias",
-                fontSize = 26.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextDark
-            )
-        }
-
-        // Campana de notificaciones con punto rojo
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.White)
-                .border(1.dp, FieldBorder, RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Outlined.Notifications, "Notificaciones", tint = TextDark)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 8.dp, end = 8.dp)
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(DangerDot)
-            )
-        }
-
-        Spacer(Modifier.width(8.dp))
-
-        // Avatar con iniciales (luego vendrá del usuario de Cognito)
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(BluePrimary),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("CD", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        }
+        Text(
+            parkingName.uppercase(),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            "Incidencias",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
@@ -393,15 +339,15 @@ private fun OperationalBanner(activas: Int) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Brush.linearGradient(listOf(BlueDark, BluePrimary)))
-            .padding(20.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .padding(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
                     "SEGUIMIENTO OPERACIONAL",
-                    color = Color(0xFF9AD7FF),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
@@ -409,14 +355,14 @@ private fun OperationalBanner(activas: Int) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "Incidencias del parking",
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Consulta tickets activos y reparaciones completadas.",
-                    color = Color.White.copy(alpha = 0.85f),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     fontSize = 12.sp
                 )
             }
@@ -425,20 +371,20 @@ private fun OperationalBanner(activas: Int) {
 
             Column(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.15f))
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.08f))
                     .padding(horizontal = 18.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
                     "$activas",
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     "ACTIVAS",
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -452,9 +398,9 @@ private fun ReportButton(onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(BlueSoft)
-            .border(1.dp, BlueBorder, RoundedCornerShape(16.dp))
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
             .clickable(onClick = onClick)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -463,10 +409,10 @@ private fun ReportButton(onClick: () -> Unit) {
             modifier = Modifier
                 .size(40.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(BluePrimary),
+                .background(MaterialTheme.colorScheme.primary),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Outlined.Shield, contentDescription = null, tint = Color.White)
+            Icon(Icons.Outlined.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
         }
 
         Spacer(Modifier.width(12.dp))
@@ -475,17 +421,17 @@ private fun ReportButton(onClick: () -> Unit) {
             Text(
                 "Reportar incidencia",
                 fontWeight = FontWeight.SemiBold,
-                color = BlueDark,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
                 fontSize = 14.sp
             )
             Text(
                 "Registra una nueva falla operacional",
                 fontSize = 11.sp,
-                color = TextMuted
+                color = MaterialTheme.colorScheme.onPrimaryContainer
             )
         }
 
-        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = BlueDark)
+        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
     }
 }
 
@@ -494,9 +440,9 @@ private fun EmptyState() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.White)
-            .border(BorderStroke(1.dp, FieldBorder), RoundedCornerShape(20.dp))
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), MaterialTheme.shapes.medium)
             .padding(vertical = 48.dp, horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -504,23 +450,23 @@ private fun EmptyState() {
             modifier = Modifier
                 .size(52.dp)
                 .clip(CircleShape)
-                .background(SuccessBg),
+                .background(operationalSuccessColor().copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.Check, contentDescription = null, tint = SuccessGreen)
+            Icon(Icons.Filled.Check, contentDescription = null, tint = operationalSuccessColor())
         }
         Spacer(Modifier.height(12.dp))
         Text(
             "Sin tickets registrados",
             fontWeight = FontWeight.SemiBold,
             fontSize = 14.sp,
-            color = TextDark
+            color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(4.dp))
         Text(
             "Las nuevas incidencias aparecerán aquí para su seguimiento.",
             fontSize = 11.sp,
-            color = TextMuted,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
     }
@@ -538,10 +484,10 @@ private fun TicketItem(
     var showDelete by remember(ticket.id) { mutableStateOf(false) }
     var resolver by remember(ticket.id) { mutableStateOf("") }
     var solution by remember(ticket.id) { mutableStateOf("") }
-    val dotColor = if (!ticket.activo) SuccessGreen else when (ticket.estado) {
-        EstadoEquipo.FUNCIONAL -> SuccessGreen
-        EstadoEquipo.DEGRADADO -> WarnDot
-        EstadoEquipo.FUERA_DE_SERVICIO -> DangerDot
+    val dotColor = if (!ticket.activo) operationalSuccessColor() else when (ticket.estado) {
+        EstadoEquipo.FUNCIONAL -> operationalSuccessColor()
+        EstadoEquipo.DEGRADADO -> operationalWarningColor()
+        EstadoEquipo.FUERA_DE_SERVICIO -> operationalErrorColor()
     }
     val estadoTexto = if (!ticket.activo) "Resuelto" else when (ticket.estado) {
         EstadoEquipo.FUNCIONAL -> "Funcional"
@@ -550,8 +496,8 @@ private fun TicketItem(
     }
 
     Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -566,16 +512,16 @@ private fun TicketItem(
                 Text(
                     ticket.equipo,
                     fontWeight = FontWeight.SemiBold,
-                    color = TextDark,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
-                Text(estadoTexto, fontSize = 11.sp, color = TextMuted)
+                Text(estadoTexto, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(4.dp))
-            Text(ticket.tipoFalla, color = TextMuted, fontSize = 13.sp)
+            Text(ticket.tipoFalla, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
             if (ticket.observaciones.isNotBlank()) {
                 Spacer(Modifier.height(6.dp))
-                Text(ticket.observaciones, fontSize = 13.sp, color = TextDark)
+                Text(ticket.observaciones, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
             }
             // Misma acción de resolver; el ViewModel decide Room o BFF según remoteId.
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -591,7 +537,7 @@ private fun TicketItem(
                 }
                 if (!ticket.isRemote) {
                     TextButton(enabled = !busy, onClick = { showDelete = true }) {
-                        Text("Eliminar ticket", color = DangerDot)
+                        Text("Eliminar ticket", color = operationalErrorColor())
                     }
                 }
             }
@@ -836,7 +782,7 @@ fun ReportIncidentSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color.White
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
             modifier = Modifier
@@ -853,21 +799,21 @@ fun ReportIncidentSheet(
                         "NUEVA INCIDENCIA",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextMuted,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         letterSpacing = 1.sp
                     )
                     Text(
                         "Reportar un incidente",
                         fontSize = 24.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = TextDark
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(ScreenBg)
+                        .background(MaterialTheme.colorScheme.background)
                 ) {
                     Icon(Icons.Filled.Close, contentDescription = "Cerrar")
                 }
@@ -876,7 +822,7 @@ fun ReportIncidentSheet(
             FormField("Equipo afectado") {
                 if (choices.isEmpty()) {
                     Text(if (isRemoteReport) "No hay equipos remotos disponibles." else
-                        "No hay equipos en este parking. Agrégalos en Administrar datos locales.", color = TextMuted)
+                        "No hay equipos en este parking. Agrégalos en Administrar datos locales.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     val labels = choices.map { "${it.second} (#${it.first})" }
                     val selectedLabel = equipo?.let { "${it.second} (#${it.first})" }.orEmpty()
@@ -897,9 +843,9 @@ fun ReportIncidentSheet(
                     StatusCard(
                         title = "Degradado",
                         subtitle = "Operación parcial",
-                        dot = WarnDot,
-                        selectedBg = WarnBg,
-                        selectedBorder = WarnBorder,
+                        dot = operationalWarningColor(),
+                        selectedBg = operationalWarningColor().copy(alpha = 0.10f),
+                        selectedBorder = operationalWarningColor(),
                         selected = estado == EstadoEquipo.DEGRADADO,
                         modifier = Modifier.weight(1f)
                     ) { change(currentDraft.copy(severity = EstadoEquipo.DEGRADADO)) }
@@ -907,9 +853,9 @@ fun ReportIncidentSheet(
                     StatusCard(
                         title = "Fuera de servicio",
                         subtitle = "Fuera de servicio",
-                        dot = DangerDot,
-                        selectedBg = Color(0xFFFFF0F0),
-                        selectedBorder = DangerDot,
+                        dot = operationalErrorColor(),
+                        selectedBg = operationalErrorColor().copy(alpha = 0.10f),
+                        selectedBorder = operationalErrorColor(),
                         selected = estado == EstadoEquipo.FUERA_DE_SERVICIO,
                         modifier = Modifier.weight(1f)
                     ) { change(currentDraft.copy(severity = EstadoEquipo.FUERA_DE_SERVICIO)) }
@@ -924,7 +870,7 @@ fun ReportIncidentSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(130.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = MaterialTheme.shapes.medium,
                     supportingText = {
                         Text(
                             "${obs.length}/240",
@@ -939,8 +885,8 @@ fun ReportIncidentSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .border(BorderStroke(1.dp, BlueBorder), RoundedCornerShape(16.dp))
+                        .clip(MaterialTheme.shapes.medium)
+                        .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), MaterialTheme.shapes.medium)
                         .clickable { /* TODO: cámara / galería */ }
                         .padding(vertical = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -949,10 +895,10 @@ fun ReportIncidentSheet(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(BlueSoft),
+                            .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Outlined.CameraAlt, contentDescription = null, tint = BlueDark)
+                        Icon(Icons.Outlined.CameraAlt, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -963,7 +909,7 @@ fun ReportIncidentSheet(
                     Text(
                         "Opcional · Captura o selecciona desde la galería",
                         fontSize = 11.sp,
-                        color = TextMuted
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -974,9 +920,9 @@ fun ReportIncidentSheet(
                 if (isRemoteReport) "El reporte se incorpora al historial del servidor. Adjuntos remotos aún no disponibles."
                 else "Al publicar, la incidencia se mostrará en el historial local."
             )
-            if (isRemoteReport) remoteFeedback?.let { Text(it, color = TextMuted) }
+            if (isRemoteReport) remoteFeedback?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (uncertain) {
-                Text("No se confirmó el resultado. Reintenta el mismo ticket o consulta el historial antes de iniciar otro.", color = TextMuted)
+                Text("No se confirmó el resultado. Reintenta el mismo ticket o consulta el historial antes de iniciar otro.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = onAbandon, enabled = !busy) { Text("Cerrar y consultar historial") }
             }
 
@@ -996,8 +942,8 @@ fun ReportIncidentSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+                shape = MaterialTheme.shapes.medium,
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
                 Text(if (busy) "Guardando..." else if (uncertain) "Reintentar mismo ticket" else "Publicar incidencia", fontWeight = FontWeight.SemiBold)
             }
@@ -1008,7 +954,7 @@ fun ReportIncidentSheet(
 @Composable
 private fun FormField(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextDark)
+        Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
         content()
     }
 }
@@ -1034,7 +980,7 @@ private fun SimpleDropdown(
             modifier = Modifier
                 .menuAnchor()
                 .fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp)
+            shape = MaterialTheme.shapes.medium
         )
         ExposedDropdownMenu(
             expanded = expanded,
@@ -1066,12 +1012,12 @@ private fun StatusCard(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) selectedBg else ScreenBg)
+            .clip(MaterialTheme.shapes.medium)
+            .background(if (selected) selectedBg else MaterialTheme.colorScheme.background)
             .border(
                 width = if (selected) 2.dp else 1.dp,
-                color = if (selected) selectedBorder else FieldBorder,
-                shape = RoundedCornerShape(14.dp)
+                color = if (selected) selectedBorder else MaterialTheme.colorScheme.outlineVariant,
+                shape = MaterialTheme.shapes.medium
             )
             .clickable(onClick = onClick)
             .padding(12.dp)
@@ -1086,7 +1032,7 @@ private fun StatusCard(
             Spacer(Modifier.width(8.dp))
             Text(title, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
         }
-        Text(subtitle, fontSize = 10.sp, color = TextMuted)
+        Text(subtitle, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -1095,12 +1041,12 @@ private fun InfoCard(title: String, detail: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(BlueSoft)
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.primaryContainer)
             .padding(14.dp)
     ) {
-        Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-        Text(detail, fontSize = 11.sp, color = TextMuted)
+        Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        Text(detail, fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
     }
 }
 
@@ -1122,7 +1068,7 @@ private fun IncidentEditDialog(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(draft.incident.ticketCode, color = TextMuted)
+                Text(draft.incident.ticketCode, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
                     value = draft.failure,
                     onValueChange = { onChange(draft.copy(failure = it)) },
@@ -1148,7 +1094,7 @@ private fun IncidentEditDialog(
                         )
                     }
                 }
-                feedback?.let { Text(it, color = TextMuted) }
+                feedback?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         },
         confirmButton = {

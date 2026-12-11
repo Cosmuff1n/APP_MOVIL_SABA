@@ -18,6 +18,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -99,6 +100,8 @@ class HomeScreenComposeTest {
         compose.onNodeWithText("Estacionamientos").assertExists()
         compose.onNodeWithText("Estado operacional").assertDoesNotExist()
         compose.onNodeWithText("Reportar falla crítica").assertDoesNotExist()
+        compose.onNodeWithText("Revisar equipos").assertDoesNotExist()
+        compose.onNodeWithText("Gestionar incidencias").assertDoesNotExist()
         compose.onNodeWithText("Administrar datos locales").assertDoesNotExist()
         compose.onNodeWithText("Administrar datos locales (Room)").assertDoesNotExist()
     }
@@ -118,6 +121,42 @@ class HomeScreenComposeTest {
         compose.onNodeWithText("Consultar guías técnicas").assertExists()
         compose.onNodeWithText("Administrar datos locales").assertDoesNotExist()
         compose.onNodeWithText("Administrar datos locales (Room)").assertDoesNotExist()
+    }
+
+    @Test fun adminRevisaEquiposAntesDeGestionarIncidencias() {
+        verificaOrdenYDestinos(AppRole.ADMIN)
+    }
+
+    @Test fun jefeRevisaEquiposAntesDeGestionarIncidencias() {
+        verificaOrdenYDestinos(AppRole.PARKING_LEADER)
+    }
+
+    @Test fun mantenimientoRevisaEquiposAntesDeGestionarIncidencias() {
+        verificaOrdenYDestinos(AppRole.MAINTENANCE_TEAM)
+    }
+
+    private fun verificaOrdenYDestinos(role: AppRole) {
+        var equipos = 0
+        var incidencias = 0
+        setHomeContent {
+            HomeContent(
+                state = HomeUiState(),
+                userRole = role,
+                onOpenMaintenance = { equipos++ },
+                onReportIncident = { incidencias++ }
+            )
+        }
+        val revisar = compose.onNodeWithText("Revisar equipos")
+        val gestionar = compose.onNodeWithText("Gestionar incidencias")
+        revisar.assertExists()
+        gestionar.assertExists()
+        assertTrue(revisar.fetchSemanticsNode().boundsInRoot.top < gestionar.fetchSemanticsNode().boundsInRoot.top)
+        revisar.clickAction()
+        assertEquals(1, equipos)
+        assertEquals(0, incidencias)
+        gestionar.clickAction()
+        assertEquals(1, equipos)
+        assertEquals(1, incidencias)
     }
 
 }

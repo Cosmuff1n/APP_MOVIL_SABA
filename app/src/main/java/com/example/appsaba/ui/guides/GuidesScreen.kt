@@ -1,5 +1,6 @@
 package com.example.appsaba.ui.guides
 
+import androidx.compose.material3.MaterialTheme
 import android.content.Intent
 import android.net.Uri
 
@@ -34,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -59,7 +59,7 @@ private fun GuidesContent(state: GuidesUiState, onToggle: (String) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF4F7FA))
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -68,19 +68,19 @@ private fun GuidesContent(state: GuidesUiState, onToggle: (String) -> Unit) {
         // ----- Banner azul -----
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0B6BB5))
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("AYUDA EN TERRENO", color = Color.White, fontSize = 11.sp)
+                Text("AYUDA EN TERRENO", color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelLarge)
                 Text(
                     "Centro de soporte y guías",
-                    color = Color.White,
-                    fontSize = 18.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     "Procedimientos de primera respuesta para resolver fallas comunes.",
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     fontSize = 12.sp
                 )
             }
@@ -90,11 +90,11 @@ private fun GuidesContent(state: GuidesUiState, onToggle: (String) -> Unit) {
             "Guías de demostración: validar los procedimientos con el personal técnico " +
                     "antes de utilizarlos sobre equipos reales.",
             fontSize = 12.sp,
-            color = Color.DarkGray
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Text("CONSULTA RÁPIDA", color = Color.Gray, fontSize = 11.sp)
-        Text("Procedimientos rápidos", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text("CONSULTA RÁPIDA", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+        Text("Procedimientos rápidos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
         // ----- Las 4 guías (cada una se abre y se cierra al tocarla) -----
         GuideCard(
@@ -141,8 +141,8 @@ private fun GuidesContent(state: GuidesUiState, onToggle: (String) -> Unit) {
             onToggle = { onToggle("Problemas de lectura LPR") }
         )
 
-        Text("AYUDA ESPECIALIZADA", color = Color.Gray, fontSize = 11.sp)
-        Text("Escalado a soporte", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text("AYUDA ESPECIALIZADA", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+        Text("Escalado a soporte", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
         SupportCard()
     }
@@ -174,7 +174,7 @@ fun GuideCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text(subtitle, color = Color.Gray, fontSize = 12.sp)
+                    Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 }
 
                 // Flecha arriba si está abierta, abajo si está cerrada
@@ -190,7 +190,7 @@ fun GuideCard(
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     "PRIMERA RESPUESTA",
-                    color = Color(0xFF0B6BB5),
+                    color = MaterialTheme.colorScheme.primary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -204,7 +204,7 @@ fun GuideCard(
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     "Si el problema continúa, escala el caso al equipo de soporte.",
-                    color = Color.Gray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp
                 )
             }
@@ -223,12 +223,12 @@ fun SupportCard() {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
 
-            Text("Canal SAU", color = Color.Gray, fontSize = 11.sp)
+            Text("Canal SAU", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             Text("Mesa de ayuda · Atención 24/7", fontWeight = FontWeight.Bold)
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Text("Correo de soporte", color = Color.Gray, fontSize = 11.sp)
+            Text("Correo de soporte", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             Text("soporte@saba.cl", fontWeight = FontWeight.Bold)
 
             Spacer(modifier = Modifier.height(16.dp))

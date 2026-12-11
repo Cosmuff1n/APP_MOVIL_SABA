@@ -1,16 +1,16 @@
 package com.example.appsaba.ui.scheduledmaintenance
 
+import com.example.appsaba.ui.theme.operationalSuccessColor
+import com.example.appsaba.ui.theme.operationalWarningColor
 import android.app.DatePickerDialog
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -19,8 +19,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.appsaba.domain.model.*
 import java.time.LocalDate
-
-private val MaintenanceBlue = Color(0xFF0B72B9)
 
 @Composable
 fun ScheduledMaintenanceScreen(token: String, role: AppRole) {
@@ -40,28 +38,30 @@ fun ScheduledMaintenanceScreen(token: String, role: AppRole) {
     ) {
         Card(
             Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaintenanceBlue)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
         ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     "PLANIFICACIÓN OPERACIONAL",
-                    color = Color(0xFFBFE3F8),
-                    fontWeight = FontWeight.Bold
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    style = MaterialTheme.typography.labelLarge
                 )
                 Text(
                     "Mantenimientos programados",
                     style = MaterialTheme.typography.headlineSmall,
-                    color = Color.White
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 if (state.catalogLoaded) Text(
                     "${state.items.count { it.status == MaintenanceStatus.PENDING }} pendientes · ${state.items.count { it.status == MaintenanceStatus.IN_PROGRESS }} en ejecución",
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
-                else Text("Consulta el calendario del servidor.", color = Color.White)
+                else Text("Consulta el calendario del servidor.", color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
         OutlinedButton(
             onClick = model::refresh,
+            modifier = Modifier.fillMaxWidth(),
             enabled = !state.busy
         ) { Text("Actualizar desde BFF") }
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -84,7 +84,7 @@ fun ScheduledMaintenanceScreen(token: String, role: AppRole) {
                     label = { Text(parking.name) })
             }
         }
-        if (state.canCreate) Button(onClick = model::beginCreate) { Text("Programar mantenimiento") }
+        if (state.canCreate) Button(onClick = model::beginCreate, modifier = Modifier.fillMaxWidth()) { Text("Programar mantenimiento") }
         if (state.canPlan && state.catalogLoaded && state.equipment.isEmpty()) Text("Registra un equipo en Equipos en nube antes de programar.")
         Row(
             Modifier.horizontalScroll(rememberScrollState()),
@@ -158,9 +158,9 @@ private fun MaintenanceCard(
     onEdit: () -> Unit, onAction: (MaintenanceAction) -> Unit
 ) {
     val statusColor = when (item.status) {
-        MaintenanceStatus.PENDING -> Color(0xFFB88A13)
-        MaintenanceStatus.IN_PROGRESS -> MaintenanceBlue
-        MaintenanceStatus.COMPLETED -> Color(0xFF1E7B4F)
+        MaintenanceStatus.PENDING -> operationalWarningColor()
+        MaintenanceStatus.IN_PROGRESS -> MaterialTheme.colorScheme.primary
+        MaintenanceStatus.COMPLETED -> operationalSuccessColor()
         MaintenanceStatus.CANCELLED -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val date = parseMaintenanceDate(item.scheduledDate)
@@ -168,7 +168,7 @@ private fun MaintenanceCard(
         MaintenanceStatus.PENDING,
         MaintenanceStatus.IN_PROGRESS
     )
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 item.title,

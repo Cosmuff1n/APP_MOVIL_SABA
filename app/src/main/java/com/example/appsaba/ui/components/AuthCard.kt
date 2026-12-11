@@ -1,5 +1,6 @@
 package com.example.appsaba.ui.components
 
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -63,7 +64,9 @@ fun AuthCard(
             // Text título con estilo tipográfico del tema (headlineSmall), hereda color onSurface.
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineSmall
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
             )
             // Subtítulo solo si viene no-nulo y no-blanco: evita hueco vacío cuando no se usa.
             if (!subtitle.isNullOrBlank()) {

@@ -1,5 +1,8 @@
 package com.example.appsaba.ui.maintenance
 
+import com.example.appsaba.ui.theme.operationalSuccessColor
+import com.example.appsaba.ui.theme.operationalWarningColor
+import com.example.appsaba.ui.theme.operationalErrorColor
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -17,7 +20,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -32,24 +34,16 @@ import java.util.Date
 import java.util.Locale
 
 /** Diseño de Mantención adaptado a registros reales de Room, sin datos falsos ni otro login. */
-private val Blue = Color(0xFF0B72B9)
-private val BlueDark = Color(0xFF0A5C97)
-private val Background = Color(0xFFF4F6F9)
-private val Foreground = Color(0xFF1B2433)
-private val Muted = Color(0xFF7A869A)
-private val Green = Color(0xFF1E7B4F)
-private val Amber = Color(0xFFB88A13)
-private val Red = Color(0xFFD6404E)
-
 private fun statusText(s: String): String = when (s) {
     "fuera-servicio" -> "Fuera de servicio"
     "degradado" -> "Degradado"
     else -> "Operativo"
 }
+@Composable
 private fun statusColor(s: String): Color = when (s) {
-    "fuera-servicio" -> Red
-    "degradado" -> Amber
-    else -> Green
+    "fuera-servicio" -> operationalErrorColor()
+    "degradado" -> operationalWarningColor()
+    else -> operationalSuccessColor()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,23 +77,23 @@ fun MaintenanceScreen(canManageEquipment: Boolean = false, onManageEquipment: ()
             incidentVm.feedbackShown()
         }
     }
-    Column(Modifier.fillMaxSize().background(Background)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(
-            Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text(parking?.name?.uppercase() ?: "SABA", color = Blue,
+                Text(parking?.name?.uppercase() ?: "SABA", color = MaterialTheme.colorScheme.primary,
                     fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(if (selectedService == null) "Panel de mantenimiento" else "Detalle del servicio",
-                    fontSize = 22.sp, color = Foreground, fontWeight = FontWeight.SemiBold)
+                    fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
             }
-            Icon(Icons.Outlined.Build, null, tint = Blue)
+            Icon(Icons.Outlined.Build, null, tint = MaterialTheme.colorScheme.primary)
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (selectedService == null) {
-                Text("ESTADO ACTUAL DE EQUIPOS", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("ESTADO ACTUAL DE EQUIPOS", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 if (state.parkings.size > 1) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         state.parkings.forEach { item ->
@@ -109,20 +103,20 @@ fun MaintenanceScreen(canManageEquipment: Boolean = false, onManageEquipment: ()
                         }
                     }
                 }
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                    Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Blue, BlueDark)))
-                        .padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer)
+                        .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(parking?.name?.uppercase() ?: "SIN ESTACIONAMIENTO", fontSize = 11.sp, color = Color(0xFFBFE3F8))
-                            Text("Estado operacional", fontSize = 20.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Text("Monitoreo de servicios tecnológicos", fontSize = 11.sp, color = Color.White)
+                            Text(parking?.name?.uppercase() ?: "SIN ESTACIONAMIENTO", fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text("Estado operacional", fontSize = 20.sp, color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
+                            Text("Monitoreo de servicios tecnológicos", fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         Text("${state.services.count { it.status == "operativo" }}/${state.services.size}",
-                            fontSize = 21.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                            fontSize = 21.sp, color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
                     }
                     if (state.services.isEmpty()) {
                         Text("Aún no hay equipos. Registra primero un estacionamiento y sus equipos en Datos locales.",
-                            Modifier.padding(16.dp), color = Muted, fontSize = 13.sp)
+                            Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                     }
                     state.services.forEach { service ->
                         Row(Modifier.fillMaxWidth().clickable { selectedServiceId = service.id }
@@ -130,20 +124,20 @@ fun MaintenanceScreen(canManageEquipment: Boolean = false, onManageEquipment: ()
                             Icon(Icons.Outlined.Build, null, tint = statusColor(service.status))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(service.name, fontWeight = FontWeight.SemiBold, color = Foreground)
-                                Text(service.detail.ifBlank { service.type }, fontSize = 12.sp, color = Muted)
+                                Text(service.name, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                                Text(service.detail.ifBlank { service.type }, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(statusText(service.status), color = statusColor(service.status), fontSize = 11.sp)
-                            Icon(Icons.Outlined.ChevronRight, null, tint = Muted)
+                            Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        HorizontalDivider(color = Color(0xFFEDF0F4))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
                 val failing = state.services.firstOrNull { it.status == "fuera-servicio" }
                     ?: state.services.firstOrNull { it.status == "degradado" }
                 if (failing != null) {
                     Button(onClick = { reportId = failing.id }, modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB82520))) {
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)) {
                         Icon(Icons.Outlined.ReportProblem, null)
                         Spacer(Modifier.width(10.dp))
                         Text("Reportar falla crítica")
@@ -159,14 +153,14 @@ fun MaintenanceScreen(canManageEquipment: Boolean = false, onManageEquipment: ()
                     Icon(Icons.Outlined.ChevronLeft, null)
                     Text("Volver al estado operacional")
                 }
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Blue)) {
-                    Column(Modifier.padding(20.dp)) {
-                        Text("SERVICIO TECNOLÓGICO", fontSize = 11.sp, color = Color(0xFFBBE1FC))
-                        Text(selectedService.name, fontWeight = FontWeight.Bold, color = Color.White, fontSize = 23.sp)
-                        Text(statusText(selectedService.status), color = Color.White, fontSize = 14.sp)
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("SERVICIO TECNOLÓGICO", fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(selectedService.name, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 23.sp)
+                        Text(statusText(selectedService.status), color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 14.sp)
                     }
                 }
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         MaintenanceDataLine("Parking", parking?.name ?: "-")
                         MaintenanceDataLine("Tipo", selectedService.type.uppercase())
@@ -177,16 +171,16 @@ fun MaintenanceScreen(canManageEquipment: Boolean = false, onManageEquipment: ()
                     }
                 }
                 if (selectedService.status != "operativo") {
-                    Text("DESCRIPCIÓN DEL PROBLEMA", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Red)
+                    Text("DESCRIPCIÓN DEL PROBLEMA", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = operationalErrorColor())
                     Text(selectedService.problem?.takeIf { it.isNotBlank() } ?: "Equipo requiere revisión técnica.",
-                        color = Foreground)
+                        color = MaterialTheme.colorScheme.onSurface)
                 }
                 var showProcedure by remember(selectedService.id) { mutableStateOf(false) }
                 OutlinedButton(onClick = { showProcedure = !showProcedure }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.MenuBook, null); Spacer(Modifier.width(8.dp)); Text("Ver procedimiento")
                 }
                 if (showProcedure) {
-                    Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                         Column(Modifier.padding(16.dp)) {
                             Text("Primera respuesta (guía general)", fontWeight = FontWeight.SemiBold)
                             Text("1. Comprueba la energía y los indicadores del equipo.")
@@ -230,8 +224,8 @@ fun MaintenanceScreen(canManageEquipment: Boolean = false, onManageEquipment: ()
 @Composable
 private fun MaintenanceDataLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth()) {
-        Text(label, modifier = Modifier.weight(1f), color = Muted, fontSize = 12.sp)
-        Text(value, fontSize = 12.sp, color = Foreground, fontWeight = FontWeight.SemiBold)
+        Text(label, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        Text(value, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -277,7 +271,7 @@ private fun MaintenanceIncidentForm(
             onValueChange = { if (it.length <= 240) description = it },
             modifier = Modifier.fillMaxWidth(), minLines = 3,
             label = { Text("Observaciones") })
-        Text("${description.length}/240 caracteres", color = Muted, fontSize = 11.sp)
+        Text("${description.length}/240 caracteres", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
         OutlinedButton(onClick = {
             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
         }, modifier = Modifier.fillMaxWidth()) {
@@ -285,7 +279,7 @@ private fun MaintenanceIncidentForm(
             Spacer(Modifier.width(8.dp))
             Text(if (evidence == null) "Adjuntar foto o video (opcional)" else "Evidencia seleccionada")
         }
-        message?.let { Text(it, color = Red) }
+        message?.let { Text(it, color = operationalErrorColor()) }
         Button(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
             if (description.isBlank() || failure.isBlank()) {
                 message = "Completa tipo de falla y descripción"

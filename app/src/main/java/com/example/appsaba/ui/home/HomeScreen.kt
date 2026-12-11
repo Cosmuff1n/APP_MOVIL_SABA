@@ -1,5 +1,9 @@
 package com.example.appsaba.ui.home
 
+import androidx.compose.foundation.background
+import com.example.appsaba.ui.theme.operationalSuccessColor
+import com.example.appsaba.ui.theme.operationalWarningColor
+import com.example.appsaba.ui.theme.operationalErrorColor
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.key
@@ -115,6 +119,7 @@ fun HomeContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -177,7 +182,7 @@ fun HomeContent(
                     ParkingStatusCard(parking, ownServices, onServiceClick = { detail = it })
                     Button(
                         onClick = onReportIncident, modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
                     ) {
                         Text("Reportar falla crítica")
                     }
@@ -283,28 +288,14 @@ private fun QuickActionsCard(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
-            if (role == AppRole.MAINTENANCE_TEAM) {
-                Button(
-                    onClick = onOpenMaintenance,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Revisar equipos") }
-            } else {
-                Button(
-                    onClick = onReportIncident,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Gestionar incidencias") }
-            }
-            if (role == AppRole.MAINTENANCE_TEAM) {
-                OutlinedButton(
-                    onClick = onReportIncident,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Gestionar incidencias") }
-            } else {
-                OutlinedButton(
-                    onClick = onOpenMaintenance,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Revisar equipos") }
-            }
+            Button(
+                onClick = onOpenMaintenance,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Revisar equipos") }
+            OutlinedButton(
+                onClick = onReportIncident,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Gestionar incidencias") }
             OutlinedButton(
                 onClick = onOpenGuides,
                 modifier = Modifier.fillMaxWidth()
@@ -513,10 +504,11 @@ private fun AmazonExtra(accessToken: String?, canManage: Boolean) {
 
 private data class StatusLook(val label: String, val color: Color, val icon: ImageVector)
 
+@Composable
 private fun statusLook(status: String): StatusLook = when (status) {
-    "operativo" -> StatusLook("Operativo", Color(0xFF2E7D32), Icons.Default.CheckCircle)
-    "degradado" -> StatusLook("Degradado", Color(0xFFEF6C00), Icons.Default.Warning)
-    else -> StatusLook("Fuera de servicio", Color(0xFFC62828), Icons.Default.Cancel)
+    "operativo" -> StatusLook("Operativo", operationalSuccessColor(), Icons.Default.CheckCircle)
+    "degradado" -> StatusLook("Degradado", operationalWarningColor(), Icons.Default.Warning)
+    else -> StatusLook("Fuera de servicio", operationalErrorColor(), Icons.Default.Cancel)
 }
 
 private fun formatTime(epochMillis: Long): String =

@@ -1,5 +1,6 @@
 package com.example.appsaba.ui.navigation
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -60,8 +61,14 @@ internal fun NavigationScreen(
 
     Scaffold(bottomBar = {
         if (state.showBottomBar) {
-            NavigationBar {
-                state.sections.forEach { section ->
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                val orderedSections = listOf(
+                    MainSection.HOME,
+                    MainSection.MAINTENANCE,
+                    MainSection.INCIDENTS,
+                    MainSection.GUIDES
+                )
+                orderedSections.filter { it in state.sections }.forEach { section ->
                     mainTabs[section]?.let { tab ->
                         NavigationBarItem(
                             selected = state.visibleSection == section,

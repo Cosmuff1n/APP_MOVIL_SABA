@@ -1,14 +1,15 @@
 package com.example.appsaba.ui.equipment
 
+import com.example.appsaba.ui.theme.operationalSuccessColor
+import com.example.appsaba.ui.theme.operationalWarningColor
+import com.example.appsaba.ui.theme.operationalErrorColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -19,8 +20,6 @@ import com.example.appsaba.ui.scheduledmaintenance.ScheduledMaintenanceScreen
 import androidx.compose.foundation.horizontalScroll
 import com.example.appsaba.domain.model.RemoteEquipment
 import com.example.appsaba.ui.maintenance.MaintenanceScreen
-
-private val EquipmentBlue = Color(0xFF0B72B9)
 
 /** Mantencion local sigue disponible; el catalogo remoto se mantiene separado. */
 @Composable
@@ -107,23 +106,25 @@ fun EquipmentScreen(token: String, canManage: Boolean) {
     ) {
         Card(
             Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = EquipmentBlue)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
         ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("CATALOGO REMOTO", color = Color(0xFFBFE3F8), fontWeight = FontWeight.Bold)
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("CATALOGO REMOTO", color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelLarge)
                 Text(
                     "Equipos y servicios",
                     style = MaterialTheme.typography.headlineSmall,
-                    color = Color.White
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 Text(
                     "${state.equipment.count { it.status == "operativo" }} de ${state.equipment.size} operativos (estado registrado)",
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
         }
         OutlinedButton(
             onClick = equipmentViewModel::refresh,
+            modifier = Modifier.fillMaxWidth(),
             enabled = !state.busy
         ) { Text("Actualizar desde BFF") }
         Text("Estacionamientos del servidor", fontWeight = FontWeight.SemiBold)
@@ -134,7 +135,7 @@ fun EquipmentScreen(token: String, canManage: Boolean) {
                 enabled = !state.busy,
                 label = { Text(parking.name + if (parking.isActive) "" else " (inactivo)") })
         }
-        if (state.canCreate) Button(onClick = equipmentViewModel::beginCreate) { Text("Registrar equipo") }
+        if (state.canCreate) Button(onClick = equipmentViewModel::beginCreate, modifier = Modifier.fillMaxWidth()) { Text("Registrar equipo") }
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.feedback?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         if (!state.busy && state.equipment.isEmpty()) Text("No hay equipos remotos para este estacionamiento.")
@@ -187,13 +188,13 @@ private fun EquipmentCard(
     onRetire: () -> Unit
 ) {
     val statusColor = when (equipment.status) {
-        "operativo" -> Color(0xFF1E7B4F)
-        "degradado" -> Color(0xFFB88A13)
-        else -> Color(0xFFD6404E)
+        "operativo" -> operationalSuccessColor()
+        "degradado" -> operationalWarningColor()
+        else -> operationalErrorColor()
     }
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(equipment.name, fontWeight = FontWeight.Bold)
+            Text(equipment.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(equipment.type)
             Text(equipment.status, color = statusColor, fontWeight = FontWeight.SemiBold)
             if (equipment.detail.isNotBlank()) Text(equipment.detail)
