@@ -7,8 +7,8 @@ import jakarta.validation.constraints.Size;
  * Unico contrato HTTP de Parking (GET, POST y PATCH).
  *
  * En POST el servidor asigna id/revision/updatedAt/status; el nombre es
- * obligatorio. En PATCH se admite revision junto a name o isActive, sin otros
- * cambios. Las reglas dependientes de la operacion se validan en
+ * obligatorio. PATCH admite revision y cualquier campo editable: name, address,
+ * commune, totalSpaces, freeSpaces e isActive. Las reglas se validan en
  * ParkingServiceImpl. Los tipos envoltorio distinguen un campo omitido de
  * 0/false.
  */

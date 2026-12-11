@@ -66,23 +66,31 @@ public class ParkingServiceImpl implements ParkingService {
 
     @Override
     public ParkingDto patch(long id, ParkingDto request) {
-        // Mantener el contrato PATCH original: solo revision, name e isActive.
-        if (request.id() != null || request.updatedAt() != null || request.status() != null
-                || request.address() != null || request.commune() != null
-                || request.totalSpaces() != null || request.freeSpaces() != null) {
-            throw new InvalidParkingException("PATCH solo admite revision, name e isActive");
+        if (request.id() != null || request.updatedAt() != null || request.status() != null) {
+            throw new InvalidParkingException("id, updatedAt y status son datos del servidor");
         }
         ParkingEntity entity = find(id);
         verifyRevision(entity, request.revision());
-        if (request.name() == null && request.isActive() == null) {
-            throw new InvalidParkingException("Debe especificar name o isActive");
+        if (request.name() == null && request.isActive() == null && request.address() == null
+                && request.commune() == null && request.totalSpaces() == null && request.freeSpaces() == null) {
+            throw new InvalidParkingException("Debe especificar al menos un campo editable");
         }
-        if (request.name() != null) {
-            entity.setName(requiredName(request.name()));
+        String name = request.name() == null ? entity.getName() : requiredName(request.name());
+        String address = request.address() == null ? entity.getAddress() : trimOptional(request.address());
+        String commune = request.commune() == null ? entity.getCommune() : trimOptional(request.commune());
+        int total = request.totalSpaces() == null ? entity.getTotalSpaces() : request.totalSpaces();
+        int free = request.freeSpaces() == null ? entity.getFreeSpaces() : request.freeSpaces();
+        boolean active = request.isActive() == null ? entity.isActive() : request.isActive();
+        if (address.length() > 255 || commune.length() > 120) {
+            throw new InvalidParkingException("address o commune supera el largo permitido");
         }
-        if (request.isActive() != null) {
-            entity.setActive(request.isActive());
-        }
+        validateSpaces(total, free);
+        entity.setName(name);
+        entity.setAddress(address);
+        entity.setCommune(commune);
+        entity.setTotalSpaces(total);
+        entity.setFreeSpaces(free);
+        entity.setActive(active);
         entity.setUpdatedAt(clock.millis());
         // @Version impide una actualización perdida si otro usuario cambió la fila
         // después de verifyRevision. Flush fuerza la comprobación antes de responder.

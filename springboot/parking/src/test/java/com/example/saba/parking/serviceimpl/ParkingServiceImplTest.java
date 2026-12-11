@@ -129,11 +129,64 @@ class ParkingServiceImplTest {
     }
 
     @Test
-    void patchRejectsFieldsNotIncludedInPatchContract() {
+    void patchRejectsServerManagedFields() {
         assertThrows(InvalidParkingException.class,
-                () -> service.patch(4L, new ParkingDto(null, "A", "Otra dirección", null,
+                () -> service.patch(4L, new ParkingDto(99L, "A", null, null,
                         null, null, null, 0L, null, null)));
         verifyNoInteractions(repository);
+    }
+
+    @Test
+    void patchUpdatesAllEditableFields() {
+        ParkingEntity parking = new ParkingEntity("Antes", "A", "B", 10, 8, true, 1);
+        ReflectionTestUtils.setField(parking, "revision", 2L);
+        when(repository.findById(4L)).thenReturn(Optional.of(parking));
+        when(repository.saveAndFlush(parking)).thenReturn(parking);
+        var result = service.patch(4L, new ParkingDto(null, " Nuevo ", " Calle 2 ", " Santiago ",
+                20, 4, false, 2L, null, null));
+        assertEquals("Nuevo", result.name());
+        assertEquals("Calle 2", result.address());
+        assertEquals("Santiago", result.commune());
+        assertEquals(20, result.totalSpaces());
+        assertEquals(4, result.freeSpaces());
+        assertFalse(result.isActive());
+    }
+
+    @Test
+    void patchCapacityPreservesOmittedFields() {
+        ParkingEntity parking = new ParkingEntity("Centro", "A", "B", 10, 8, true, 1);
+        ReflectionTestUtils.setField(parking, "revision", 2L);
+        when(repository.findById(4L)).thenReturn(Optional.of(parking));
+        when(repository.saveAndFlush(parking)).thenReturn(parking);
+        var result = service.patch(4L, new ParkingDto(null, null, null, null,
+                null, 0, null, 2L, null, null));
+        assertEquals("Centro", result.name());
+        assertEquals("A", result.address());
+        assertEquals(10, result.totalSpaces());
+        assertEquals(0, result.freeSpaces());
+        assertTrue(result.isActive());
+    }
+
+    @Test
+    void patchRejectsInvalidCombinedCapacityWithoutChangingEntity() {
+        ParkingEntity parking = new ParkingEntity("Centro", "A", "B", 10, 8, true, 1);
+        ReflectionTestUtils.setField(parking, "revision", 2L);
+        when(repository.findById(4L)).thenReturn(Optional.of(parking));
+        assertThrows(InvalidParkingException.class, () -> service.patch(4L,
+                new ParkingDto(null, "Nuevo", null, null, 5, null, null, 2L, null, null)));
+        assertEquals("Centro", parking.getName());
+        assertEquals(10, parking.getTotalSpaces());
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void patchRejectsOversizedAddress() {
+        ParkingEntity parking = new ParkingEntity("Centro", "A", "B", 10, 8, true, 1);
+        ReflectionTestUtils.setField(parking, "revision", 2L);
+        when(repository.findById(4L)).thenReturn(Optional.of(parking));
+        assertThrows(InvalidParkingException.class, () -> service.patch(4L,
+                new ParkingDto(null, null, "X".repeat(256), null, null, null, null, 2L, null, null)));
+        verify(repository, never()).saveAndFlush(any());
     }
 
     @Test

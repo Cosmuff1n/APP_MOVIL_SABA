@@ -98,6 +98,22 @@ public class ParkingEntity {
         this.name = name;
     }
 
+    public void setAddress(String address) {
+        this.address = address;
+    }
+
+    public void setCommune(String commune) {
+        this.commune = commune;
+    }
+
+    public void setTotalSpaces(int totalSpaces) {
+        this.totalSpaces = totalSpaces;
+    }
+
+    public void setFreeSpaces(int freeSpaces) {
+        this.freeSpaces = freeSpaces;
+    }
+
     public void setActive(boolean active) {
         this.isActive = active;
     }

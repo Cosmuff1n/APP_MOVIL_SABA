@@ -1,6 +1,10 @@
 package com.example.appsaba.ui.home
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -16,9 +20,6 @@ fun Ec2ParkingsSection(accessToken: String?, canManage: Boolean = false) {
     val state by model.uiState.collectAsState()
     val cached = state.remoteParkings
     val busy = state.remoteBusy
-    var name by remember(accessToken, canManage) { mutableStateOf("") }
-    var editingId by remember(accessToken, canManage) { mutableStateOf<Long?>(null) }
-    var pendingDeleteId by remember(accessToken, canManage) { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(accessToken) { model.setRemoteToken(accessToken) }
 
@@ -31,14 +32,13 @@ fun Ec2ParkingsSection(accessToken: String?, canManage: Boolean = false) {
         } else {
             OutlinedButton(enabled = !busy, onClick = model::refreshRemote) { Text("Actualizar desde BFF") }
             if (canManage) {
-            OutlinedTextField(value = name, onValueChange = { name = it },
-                label = { Text(if (editingId == null) "Nuevo estacionamiento BFF" else "Nuevo nombre") },
-                modifier = Modifier.fillMaxWidth())
-            Button(enabled = !busy && name.isNotBlank(), onClick = {
-                val row = cached.firstOrNull { it.id == editingId }
-                if (row == null) model.createRemote(name) else model.renameRemote(row, name)
-                name = ""; editingId = null
-            }) { Text(if (editingId == null) "Crear en BFF" else "Guardar nombre en BFF") }
+                Button(enabled = !busy, onClick = { model.openRemoteParkingForm() }) {
+                    Text("Nuevo estacionamiento BFF")
+                }
+                state.remoteParkingForm?.let { form ->
+                    RemoteParkingEditor(form, busy, state.remoteParkingFormError, state.remoteFeedback,
+                        model::changeRemoteParkingForm, model::saveRemoteParkingForm, model::closeRemoteParkingForm)
+                }
             }
         }
         if (cached.isEmpty()) Text("Sin estacionamientos remotos en cache")
@@ -54,19 +54,17 @@ fun Ec2ParkingsSection(accessToken: String?, canManage: Boolean = false) {
                     ParkingCapacity(parking)
             if (!accessToken.isNullOrBlank() && canManage) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(enabled = !busy, onClick = { editingId = parking.id; name = parking.name }) { Text("Editar") }
+                    TextButton(enabled = !busy, onClick = { model.openRemoteParkingForm(parking) }) { Text("Editar") }
                     TextButton(enabled = !busy, onClick = { model.toggleRemote(parking) }) {
                         Text(if (parking.isActive) "Desactivar" else "Activar")
                     }
-                    TextButton(enabled = !busy, onClick = { pendingDeleteId = parking.id }) { Text("Eliminar") }
+                    TextButton(enabled = !busy, onClick = { model.requestRemoteDelete(parking) }) { Text("Eliminar") }
                 }
-                if (pendingDeleteId == parking.id) {
+                if (state.pendingRemoteDelete?.id == parking.id) {
                     Row {
                         Text("¿Eliminar en BFF?")
-                        TextButton(enabled = !busy, onClick = {
-                            pendingDeleteId = null; model.deleteRemote(parking)
-                        }) { Text("Confirmar") }
-                        TextButton(onClick = { pendingDeleteId = null }) { Text("Cancelar") }
+                        TextButton(enabled = !busy, onClick = model::confirmRemoteDelete) { Text("Confirmar") }
+                        TextButton(onClick = model::cancelRemoteDelete) { Text("Cancelar") }
                     }
                 }
             }
@@ -88,4 +86,47 @@ internal fun ParkingCapacity(parking: Parking) {
     val fraction = parking.freeSpaces.toFloat() / parking.totalSpaces
     Text("${parking.freeSpaces} libres de ${parking.totalSpaces} · capacidad registrada", style = MaterialTheme.typography.bodySmall)
     LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+}
+
+
+@Composable
+private fun RemoteParkingEditor(
+    form: RemoteParkingForm,
+    busy: Boolean,
+    error: String?,
+    feedback: String,
+    onChange: ((RemoteParkingForm) -> RemoteParkingForm) -> Unit,
+    onSave: () -> Unit,
+    onClose: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = { if (!busy) onClose() },
+        title = { Text(if (form.original == null) "Nuevo estacionamiento" else "Editar estacionamiento") },
+        text = {
+            Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(form.name, { value -> onChange { it.copy(name = value) } },
+                    label = { Text("Nombre") }, enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(form.address, { value -> onChange { it.copy(address = value) } },
+                    label = { Text("Direccion") }, enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(form.commune, { value -> onChange { it.copy(commune = value) } },
+                    label = { Text("Comuna") }, enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(form.totalSpaces, { value -> onChange { it.copy(totalSpaces = value) } },
+                    label = { Text("Capacidad total") }, enabled = !busy, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(form.freeSpaces, { value -> onChange { it.copy(freeSpaces = value) } },
+                    label = { Text("Plazas libres") }, enabled = !busy, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Switch(checked = form.isActive, onCheckedChange = { value -> onChange { it.copy(isActive = value) } }, enabled = !busy)
+                    Text(if (form.isActive) "Activo" else "Inactivo")
+                }
+                if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
+                Text(feedback, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(enabled = !busy, onClick = onSave) { Text("Guardar en BFF") } },
+        dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("Cancelar") } }
+    )
 }

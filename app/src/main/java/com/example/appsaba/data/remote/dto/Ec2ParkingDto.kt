@@ -24,5 +24,9 @@ data class Ec2ParkingCreateDto(
 data class Ec2ParkingPatchDto(
     val revision: Long,
     val name: String? = null,
-    val isActive: Boolean? = null
+    val isActive: Boolean? = null,
+    val address: String? = null,
+    val commune: String? = null,
+    val totalSpaces: Int? = null,
+    val freeSpaces: Int? = null
 )

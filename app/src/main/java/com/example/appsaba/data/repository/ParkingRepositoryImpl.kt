@@ -1,6 +1,9 @@
 package com.example.appsaba.data.repository
 
 import com.example.appsaba.domain.model.Parking
+import com.example.appsaba.domain.model.ParkingDetails
+import com.example.appsaba.data.remote.dto.Ec2ParkingDto
+import kotlinx.coroutines.CancellationException
 import com.example.appsaba.domain.repository.ParkingRepository
 import com.example.appsaba.data.local.datasource.ParkingLocalDataSource
 import com.example.appsaba.data.local.entity.ParkingEntity
@@ -32,6 +35,22 @@ class ParkingRepositoryImpl @Inject constructor(
     override suspend fun createRemote(token: String, name: String) {
         remote.create(token, name); refreshRemote(token)
     }
+    override suspend fun createRemoteDetails(token: String, details: ParkingDetails): Boolean =
+        cacheSavedParking(remote.createDetails(token, details))
+
+    override suspend fun updateRemoteDetails(token: String, parking: Parking, details: ParkingDetails): Boolean =
+        cacheSavedParking(remote.updateDetails(token, remoteId(parking), revision(parking), details))
+
+    // La escritura remota ya termino. Un fallo de cache no debe inducir a repetir el POST.
+    private suspend fun cacheSavedParking(saved: Ec2ParkingDto): Boolean = try {
+        source.upsertRemote(saved.toCachedEntity(System.currentTimeMillis()))
+        true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        false
+    }
+
     override suspend fun renameRemote(token: String, parking: Parking, name: String) {
         remote.rename(token, remoteId(parking), revision(parking), name); refreshRemote(token)
     }
