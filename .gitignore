@@ -32,7 +32,7 @@ replay_pid*
 #built application files
 #*.apk
 *.ap_
-*.aab
+#*.aab
 
 # files for the dex VM
 *.dex
@@ -77,6 +77,10 @@ saba.db-shm
 
 # SABA - Android release signing (private)
 /app/keystore/
+
+# APK AAB exceptions
+!**/release/app-release.apk
+!**/app/build/outputs/bundle/release/app-release.aab
 
 # Gradle Wrapper exceptions
 !**/gradle/wrapper/gradle-wrapper.jar
