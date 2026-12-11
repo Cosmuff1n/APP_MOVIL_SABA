@@ -22,7 +22,7 @@ import com.example.appsaba.ui.common.SabaDataScreen
 import com.example.appsaba.ui.guides.GuidesScreen
 import com.example.appsaba.ui.home.HomeScreen
 import com.example.appsaba.ui.incidents.IncidentScreen
-import com.example.appsaba.ui.maintenance.MaintenanceScreen
+import com.example.appsaba.ui.equipment.EquipmentMaintenancePanel
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 
@@ -83,7 +83,8 @@ internal fun NavigationScreen(
                 )
                 MainSection.INCIDENTS -> IncidentScreen(cognitoAccessToken = cognitoAccessToken)
                 MainSection.GUIDES -> GuidesScreen()
-                MainSection.MAINTENANCE -> MaintenanceScreen(
+                MainSection.MAINTENANCE -> EquipmentMaintenancePanel(
+                    cognitoAccessToken = cognitoAccessToken,
                     canManageEquipment = state.canManageEquipment,
                     onManageEquipment = { navigationViewModel.navigate(MainSection.ALL_DATA, 1) }
                 )

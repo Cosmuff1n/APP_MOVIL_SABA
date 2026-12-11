@@ -59,4 +59,21 @@ public class ParkingClientImpl implements ParkingClient {
             throw new DependencyUnavailableException("No se pudo validar el estacionamiento remoto");
         }
     }
+    @Override
+    public void assertServiceExists(long remoteParkingId, long remoteServiceId, String authorizationHeader) {
+        if (remoteParkingId <= 0 || remoteServiceId <= 0 || authorizationHeader == null
+                || !authorizationHeader.startsWith("Bearer ")) {
+            throw new InvalidIncidentException("IDs remotos positivos y access token son obligatorios");
+        }
+        try {
+            client.get().uri("/api/parking/{parkingId}/services/{serviceId}", remoteParkingId, remoteServiceId)
+                    .header(HttpHeaders.AUTHORIZATION, authorizationHeader).retrieve().toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound exception) {
+            throw new InvalidIncidentException("El equipo no pertenece al estacionamiento remoto o fue retirado");
+        } catch (ResourceAccessException exception) {
+            throw new DependencyUnavailableException("El microservicio de Estacionamientos no responde");
+        } catch (RestClientResponseException exception) {
+            throw new DependencyUnavailableException("No se pudo validar el equipo remoto");
+        }
+    }
 }

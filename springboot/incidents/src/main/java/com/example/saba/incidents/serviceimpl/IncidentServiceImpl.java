@@ -83,6 +83,7 @@ public class IncidentServiceImpl implements IncidentService {
         }
         // No grabar un ID Room arbitrario como FK remota; validar parking por HTTP.
         parkingClient.assertExists(parkingId, authorizationHeader);
+        parkingClient.assertServiceExists(parkingId, serviceId, authorizationHeader);
         var entity = new IncidentEntity(code, parkingId, serviceId,
                 optionalText(request.reporterName(), "reporterName", 150),
                 failure, description, state, clock.millis());

@@ -4,6 +4,7 @@ import com.example.appsaba.data.remote.apiservice.Ec2ParkingApiService
 import com.example.appsaba.data.remote.client.Ec2RetrofitClient
 import com.example.appsaba.data.remote.client.BffRetrofitClient
 import com.example.appsaba.data.remote.apiservice.BffIncidentApiService
+import com.example.appsaba.data.remote.apiservice.BffEquipmentApiService
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -18,4 +19,6 @@ object NetworkModule {
 
     @Provides @Singleton
     fun provideBffIncidentApi(): BffIncidentApiService = BffRetrofitClient.incidentApi
+    @Provides @Singleton
+    fun provideBffEquipmentApi(): BffEquipmentApiService = BffRetrofitClient.equipmentApi
 }

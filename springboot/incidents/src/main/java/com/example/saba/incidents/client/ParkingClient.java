@@ -6,4 +6,6 @@ package com.example.saba.incidents.client;
 public interface ParkingClient {
 
     void assertExists(long remoteParkingId, String authorizationHeader);
+
+    void assertServiceExists(long remoteParkingId, long remoteServiceId, String authorizationHeader);
 }

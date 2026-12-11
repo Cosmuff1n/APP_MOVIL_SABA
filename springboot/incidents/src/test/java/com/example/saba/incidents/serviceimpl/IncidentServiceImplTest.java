@@ -54,6 +54,7 @@ class IncidentServiceImplTest {
     @Test void createValidatesParkingAndPersists() {
         var result = service.create(valid(), "Bearer test-token");
         verify(parking).assertExists(15L, "Bearer test-token");
+        verify(parking).assertServiceExists(15L, 3L, "Bearer test-token");
         verify(repository).saveAndFlush(any(IncidentEntity.class));
         assertEquals("SABA-A1234567", result.ticketCode());
         assertEquals(1_700_000_000_000L, result.reportedAt());
@@ -121,5 +122,11 @@ class IncidentServiceImplTest {
         var result = service.list(15L, null);
         assertEquals(1, result.size());
         verify(repository).findByParkingIdOrderByReportedAtDescIdDesc(15L);
+    }
+    @Test void rejectsServiceOutsideParkingBeforePersistingIncident() {
+        doThrow(new InvalidIncidentException("Equipo no encontrado"))
+                .when(parking).assertServiceExists(15L, 3L, "Bearer test-token");
+        assertThrows(InvalidIncidentException.class, () -> service.create(valid(), "Bearer test-token"));
+        verify(repository, never()).saveAndFlush(any());
     }
 }

@@ -1,6 +1,7 @@
 package com.example.saba.bff.config;
 
 import com.example.saba.bff.client.IncidentClient;
+import com.example.saba.bff.client.EquipmentClient;
 import com.example.saba.bff.client.ParkingClient;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +28,7 @@ class RbacHttpTest {
     @MockitoBean JwtDecoder decoder;
     @MockitoBean ParkingClient parkingClient;
     @MockitoBean IncidentClient incidentClient;
+    @MockitoBean EquipmentClient equipmentClient;
 
     @BeforeEach void setup() {
         for (String role : List.of("CUSTOMER", "ADMIN", "PARKING_LEADER", "MAINTENANCE_TEAM")) {
@@ -102,5 +104,39 @@ class RbacHttpTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(parkingClient);
+    }
+    @Test void customerCannotReadEquipment() throws Exception {
+        mvc.perform(get("/api/parking/5/services").header(HttpHeaders.AUTHORIZATION, "Bearer CUSTOMER"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(equipmentClient);
+    }
+    @Test void workerCanReadEquipment() throws Exception {
+        when(equipmentClient.list(5L, "Bearer MAINTENANCE_TEAM")).thenReturn(ResponseEntity.ok("[]"));
+        mvc.perform(get("/api/parking/5/services").header(HttpHeaders.AUTHORIZATION, "Bearer MAINTENANCE_TEAM"))
+                .andExpect(status().isOk());
+        verify(equipmentClient).list(5L, "Bearer MAINTENANCE_TEAM");
+    }
+    @Test void workerCannotUpdateEquipment() throws Exception {
+        mvc.perform(put("/api/parking/5/services/2").header(HttpHeaders.AUTHORIZATION, "Bearer PARKING_LEADER")
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(equipmentClient);
+    }
+    @Test void adminCanCreateEquipment() throws Exception {
+        when(equipmentClient.create(5L, "{}", "Bearer ADMIN")).thenReturn(ResponseEntity.status(201).body("{}"));
+        mvc.perform(post("/api/parking/5/services").header(HttpHeaders.AUTHORIZATION, "Bearer ADMIN")
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isCreated());
+        verify(equipmentClient).create(5L, "{}", "Bearer ADMIN");
+    }
+    @Test void adminRetiresEquipmentWithRevision() throws Exception {
+        when(equipmentClient.retire(5L, 2L, "3", "Bearer ADMIN")).thenReturn(ResponseEntity.noContent().build());
+        mvc.perform(delete("/api/parking/5/services/2").header(HttpHeaders.AUTHORIZATION, "Bearer ADMIN")
+                .header(HttpHeaders.IF_MATCH, "3")).andExpect(status().isNoContent());
+        verify(equipmentClient).retire(5L, 2L, "3", "Bearer ADMIN");
+    }
+    @Test void noTokenCannotReadEquipment() throws Exception {
+        mvc.perform(get("/api/parking/5/services")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(equipmentClient);
     }
 }

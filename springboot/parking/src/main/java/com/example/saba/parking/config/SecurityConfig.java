@@ -25,6 +25,11 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/parking/*/services", "/api/parking/*/services/*")
+                        .hasAnyRole("ADMIN", "PARKING_LEADER", "MAINTENANCE_TEAM")
+                        .requestMatchers(HttpMethod.POST, "/api/parking/*/services").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/parking/*/services/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/parking/*/services/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/parking", "/api/parking/*")
                         .hasAnyRole("CUSTOMER", "ADMIN", "PARKING_LEADER", "MAINTENANCE_TEAM")
                         .requestMatchers(HttpMethod.POST, "/api/parking").hasRole("ADMIN")

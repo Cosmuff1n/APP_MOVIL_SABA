@@ -44,4 +44,23 @@ class ParkingClientImplTest {
         assertThrows(DependencyUnavailableException.class,
                 () -> client.assertExists(15L, "Bearer valid-token"));
     }
+    @Test void validatesServiceAndParkingTogetherWithSameToken() {
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var client = new ParkingClientImpl(builder.baseUrl("http://localhost:8081").build());
+        server.expect(requestTo("http://localhost:8081/api/parking/15/services/3"))
+                .andExpect(method(HttpMethod.GET)).andExpect(header("Authorization", "Bearer valid-token"))
+                .andRespond(withSuccess());
+        client.assertServiceExists(15L, 3L, "Bearer valid-token");
+        server.verify();
+    }
+    @Test void rejectsRetiredOrUnrelatedEquipment() {
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var client = new ParkingClientImpl(builder.baseUrl("http://localhost:8081").build());
+        server.expect(requestTo("http://localhost:8081/api/parking/15/services/3"))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND));
+        assertThrows(InvalidIncidentException.class, () -> client.assertServiceExists(15L, 3L, "Bearer token"));
+        server.verify();
+    }
 }

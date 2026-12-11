@@ -2,6 +2,7 @@ package com.example.appsaba.data.remote.client
 
 import com.example.appsaba.BuildConfig
 import com.example.appsaba.data.remote.apiservice.BffIncidentApiService
+import com.example.appsaba.data.remote.apiservice.BffEquipmentApiService
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -23,5 +24,8 @@ object BffRetrofitClient {
 
     val incidentApi: BffIncidentApiService by lazy {
         retrofit.create(BffIncidentApiService::class.java)
+    }
+    val equipmentApi: BffEquipmentApiService by lazy {
+        retrofit.create(BffEquipmentApiService::class.java)
     }
 }

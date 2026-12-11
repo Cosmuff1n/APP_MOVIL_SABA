@@ -48,6 +48,12 @@ public class ApiExceptionHandler {
         return response(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Cuerpo, ruta o encabezado no válido");
     }
 
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> integrityConflict(Exception exception) {
+        return response(HttpStatus.CONFLICT, "INTEGRITY_CONFLICT",
+                "La operacion afecta registros relacionados o viola una restriccion de datos");
+    }
+
     private ResponseEntity<ApiError> response(HttpStatus status, String code, String message) {
         return ResponseEntity.status(status)
                 .body(new ApiError(code, message, Instant.now().toString()));

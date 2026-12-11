@@ -34,4 +34,8 @@ abstract class RepositoryModule {
     abstract fun bindUserRepository(impl: UserRepositoryImpl): UserRepository
     @Binds
     abstract fun bindLoginRepository(impl: LoginRepositoryImpl): LoginRepository
+    @Binds
+    abstract fun bindEquipmentRemoteDataSource(impl: EquipmentRemoteDataSourceImpl): EquipmentRemoteDataSource
+    @Binds
+    abstract fun bindEquipmentRepository(impl: EquipmentRepositoryImpl): EquipmentRepository
 }
