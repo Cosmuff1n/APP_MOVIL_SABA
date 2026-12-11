@@ -5,7 +5,6 @@ package com.example.appsaba.ui.maintenance
 import com.example.appsaba.domain.model.Parking
 import com.example.appsaba.domain.model.Service
 import com.example.appsaba.domain.repository.ParkingRepository
-import com.example.appsaba.domain.repository.ScheduledMaintenanceRepository
 import com.example.appsaba.domain.repository.ServiceRepository
 import com.example.appsaba.testing.MainDispatcherRule
 import io.mockk.*
@@ -25,20 +24,16 @@ class MaintenanceViewModelTest {
     val main = MainDispatcherRule()
     private lateinit var parking: ParkingRepository
     private lateinit var services: ServiceRepository
-    private lateinit var scheduled: ScheduledMaintenanceRepository
     private lateinit var vm: MaintenanceViewModel
     private val equipment =
         Service(id = 8, parkingId = 2, name = "Barrera", type = "barrier", problem = "Motor")
 
     @Before
     fun setup() {
-        parking = mockk(relaxed = true)
-        services = mockk(relaxed = true)
-        scheduled = mockk(relaxed = true)
+        parking = mockk(relaxed = true); services = mockk(relaxed = true)
         every { parking.observeAll() } returns MutableStateFlow(listOf(Parking(2, "Centro", "A")))
         every { services.observeByParking(any()) } returns flowOf(listOf(equipment))
-        every { scheduled.observeByParking(any()) } returns flowOf(emptyList())
-        vm = MaintenanceViewModel(parking, services, scheduled)
+        vm = MaintenanceViewModel(parking, services)
     }
 
     private fun kotlinx.coroutines.test.TestScope.subscribe() =
@@ -100,13 +95,5 @@ class MaintenanceViewModelTest {
     fun deletesExistingService() = runTest {
         subscribe(); vm.deleteService(equipment); runCurrent()
         coVerify { services.delete(equipment) }
-    }
-
-    @Test
-    fun scheduleMaintenanceInsertsRecord() = runTest {
-        subscribe()
-        vm.scheduleMaintenance(2L, 8L, "Mantención de motor", "Técnico Juan")
-        runCurrent()
-        coVerify { scheduled.insert(match { it.parkingId == 2L && it.serviceId == 8L && it.technicianName == "Técnico Juan" }) }
     }
 }

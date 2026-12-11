@@ -17,19 +17,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.example.appsaba.core.jwt.JwtDecoder
-import com.example.appsaba.domain.model.AppRole
 import com.example.appsaba.ui.common.SabaDataScreen
 import com.example.appsaba.ui.guides.GuidesScreen
 import com.example.appsaba.ui.home.HomeScreen
 import com.example.appsaba.ui.incidents.IncidentScreen
 import com.example.appsaba.ui.maintenance.MaintenanceScreen
 
+/**
+ * Navegación visual aportada por el grupo, adaptada al flujo de sesión original.
+ * No crea un segundo login ni sustituye el manejo de tokens de MainActivity.
+ */
 private enum class MainSection { HOME, INCIDENTS, GUIDES, MAINTENANCE, ALL_DATA }
 
 private data class MainTab(
@@ -38,7 +39,7 @@ private data class MainTab(
     val icon: ImageVector
 )
 
-private val allTabs = listOf(
+private val mainTabs = listOf(
     MainTab("Inicio", MainSection.HOME, Icons.Default.Home),
     MainTab("Incidencias", MainSection.INCIDENTS, Icons.Default.Warning),
     MainTab("Guías", MainSection.GUIDES, Icons.Default.Info),
@@ -47,27 +48,16 @@ private val allTabs = listOf(
 
 @Composable
 fun AppNavigation(accessToken: String, cognitoAccessToken: String? = null, onLogout: () -> Unit) {
-    val sessionUser = remember(accessToken) { JwtDecoder.decode(accessToken).getOrNull() }
-    val activeRole = remember(sessionUser) {
-        AppRole.fromKey(sessionUser?.roles?.firstOrNull())
-    }
-
-    val visibleTabs = remember(activeRole) {
-        when (activeRole) {
-            AppRole.ADMIN, AppRole.PARKING_LEADER -> allTabs
-            AppRole.MAINTENANCE_TEAM -> allTabs.filter { it.section == MainSection.HOME || it.section == MainSection.INCIDENTS || it.section == MainSection.MAINTENANCE }
-        }
-    }
-
-    val initialSection = MainSection.HOME
-    var currentSection by rememberSaveable { mutableStateOf(initialSection) }
+    var currentSection by rememberSaveable { mutableStateOf(MainSection.HOME) }
     var dataInitialTab by rememberSaveable { mutableIntStateOf(0) }
 
     Scaffold(
         bottomBar = {
+            // El formulario de login vive fuera de este Scaffold. El panel completo
+            // de datos tiene su propia navegación de regreso a Inicio.
             if (currentSection != MainSection.ALL_DATA) {
                 NavigationBar {
-                    visibleTabs.forEach { tab ->
+                    mainTabs.forEach { tab ->
                         NavigationBarItem(
                             selected = currentSection == tab.section,
                             onClick = { currentSection = tab.section },
@@ -84,27 +74,19 @@ fun AppNavigation(accessToken: String, cognitoAccessToken: String? = null, onLog
                 MainSection.HOME -> HomeScreen(
                     accessToken = accessToken,
                     cognitoAccessToken = cognitoAccessToken,
-                    userRole = activeRole,
                     onLogout = onLogout,
                     onOpenLocalData = { dataInitialTab = 0; currentSection = MainSection.ALL_DATA },
                     onOpenGuides = { currentSection = MainSection.GUIDES },
                     onReportIncident = { currentSection = MainSection.INCIDENTS }
                 )
-                MainSection.INCIDENTS -> IncidentScreen(
-                    cognitoAccessToken = cognitoAccessToken,
-                    userRole = activeRole,
-                    onLogout = onLogout
-                )
+                // Pantalla visual del compañero + CRUD original de Room.
+                MainSection.INCIDENTS -> IncidentScreen(cognitoAccessToken = cognitoAccessToken)
                 MainSection.GUIDES -> GuidesScreen()
                 MainSection.MAINTENANCE -> MaintenanceScreen(
-                    userRole = activeRole,
-                    onLogout = onLogout,
                     onManageEquipment = { dataInitialTab = 1; currentSection = MainSection.ALL_DATA }
                 )
                 MainSection.ALL_DATA -> SabaDataScreen(
-                    onBack = {
-                        currentSection = if (activeRole == AppRole.MAINTENANCE_TEAM) MainSection.INCIDENTS else MainSection.HOME
-                    },
+                    onBack = { currentSection = MainSection.HOME },
                     initialTab = dataInitialTab,
                     onLogout = onLogout
                 )

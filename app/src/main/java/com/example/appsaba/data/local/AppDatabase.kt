@@ -1,42 +1,40 @@
 package com.example.appsaba.data.local
 
+import com.example.appsaba.data.local.dao.ParkingDao
+import com.example.appsaba.data.local.dao.IncidentDao
+import com.example.appsaba.data.local.dao.UserDao
+import com.example.appsaba.data.local.dao.ServiceDao
 import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
-import com.example.appsaba.data.local.dao.IncidentDao
-import com.example.appsaba.data.local.dao.ParkingDao
-import com.example.appsaba.data.local.dao.ScheduledMaintenanceDao
-import com.example.appsaba.data.local.dao.ServiceDao
-import com.example.appsaba.data.local.dao.UserDao
 import com.example.appsaba.data.local.entity.IncidentEntity
 import com.example.appsaba.data.local.entity.ParkingEntity
-import com.example.appsaba.data.local.entity.ScheduledMaintenanceEntity
 import com.example.appsaba.data.local.entity.ServiceEntity
 import com.example.appsaba.data.local.entity.UserEntity
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
-/** Una base SQLite local para las cinco Entities de Saba. */
+/** Una base SQLite local para las cuatro Entities de Saba. */
 @Database(
     entities = [
         UserEntity::class,
         ParkingEntity::class,
         ServiceEntity::class,
-        IncidentEntity::class,
-        ScheduledMaintenanceEntity::class
+        IncidentEntity::class
     ],
-    version = 4,
-    exportSchema = false
+    version = 3,
+    exportSchema = false // MVP: pendiente configurar exportacion y migraciones versionadas
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun parkingDao(): ParkingDao
     abstract fun serviceDao(): ServiceDao
     abstract fun incidentDao(): IncidentDao
-    abstract fun scheduledMaintenanceDao(): ScheduledMaintenanceDao
 
     companion object {
+        // Migración incremental: crea una tabla nueva sin tocar parkings, services,
+        // incidents ni users, que siguen siendo los datos locales originales.
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""CREATE TABLE IF NOT EXISTS `remote_parkings` (
@@ -55,6 +53,10 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v2 -> v3: trasladar la cache EC2 a `parkings`, nunca mezclar claves
+         * remotas con las locales. Se preservan servicios/incidentes/usuarios.
+         */
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE parkings ADD COLUMN remoteId INTEGER")
@@ -62,6 +64,8 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE parkings ADD COLUMN remoteUpdatedAt INTEGER")
                 db.execSQL("ALTER TABLE parkings ADD COLUMN lastSyncedAt INTEGER")
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_parkings_remoteId ON parkings (remoteId)")
+                // SQLite local autoincrement generates positive IDs.
+                // The remote cache uses -(remoteId+1) to avoid collisions.
                 db.execSQL("""INSERT OR IGNORE INTO parkings
                     (id, name, address, commune, totalSpaces, freeSpaces, isActive,
                      remoteId, revision, remoteUpdatedAt, lastSyncedAt)
@@ -69,26 +73,6 @@ abstract class AppDatabase : RoomDatabase() {
                            id, revision, updatedAt, lastSyncedAt
                     FROM remote_parkings WHERE id >= 0 AND id < 9223372036854775807""".trimIndent())
                 db.execSQL("DROP TABLE IF EXISTS remote_parkings")
-            }
-        }
-
-        val MIGRATION_3_4 = object : Migration(3, 4) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("""CREATE TABLE IF NOT EXISTS `scheduled_maintenances` (
-                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                    `parkingId` INTEGER NOT NULL,
-                    `serviceId` INTEGER NOT NULL,
-                    `scheduledDate` INTEGER NOT NULL,
-                    `description` TEXT NOT NULL,
-                    `maintenanceType` TEXT NOT NULL,
-                    `status` TEXT NOT NULL,
-                    `technicianName` TEXT NOT NULL,
-                    `createdAt` INTEGER NOT NULL,
-                    FOREIGN KEY(`parkingId`) REFERENCES `parkings`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
-                    FOREIGN KEY(`serviceId`) REFERENCES `services`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
-                )""".trimIndent())
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_scheduled_maintenances_parkingId` ON `scheduled_maintenances` (`parkingId`)")
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_scheduled_maintenances_serviceId` ON `scheduled_maintenances` (`serviceId`)")
             }
         }
 
@@ -101,9 +85,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "saba_database"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
-                    .fallbackToDestructiveMigrationOnDowngrade(true)
-                    .build().also { database -> INSTANCE = database }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { database -> INSTANCE = database }
             }
         }
     }

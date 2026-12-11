@@ -15,33 +15,26 @@ import kotlinx.coroutines.delay
 class FakeAuthApiService : AuthApiService {
 
     override suspend fun login(body: LoginRequest): LoginResponse {
-        delay(500)
+        delay(500) // Simula la espera de una petición a la API.
 
-        val input = body.rut.trim().replace(".", "").uppercase(Locale.ROOT)
-        val password = body.password
-
-        val (role, normalizedRut, userId) = when {
-            (input == "11111111-1" || input == "ADMIN@SABA.CL") && password == DEMO_PASSWORD ->
-                Triple("admin", "11.111.111-1", 1L)
-            (input == "22222222-2" || input == "JEFE@SABA.CL") && password == DEMO_PASSWORD ->
-                Triple("jefe_estacionamiento", "22.222.222-2", 2L)
-            (input == "33333333-3" || input == "MANTENIMIENTO@SABA.CL") && password == DEMO_PASSWORD ->
-                Triple("equipo_mantenimiento", "33.333.333-3", 3L)
-            (input == "12345678-5" || input == "DEMO@SABA.CL") && password == DEMO_PASSWORD ->
-                Triple("admin", "12.345.678-5", 1L)
-            else -> throw IllegalArgumentException("RUT o contraseña de prueba incorrectos")
+        // Se acepta RUT con o sin puntos, siempre conservando la clave JSON 'rut'.
+        val rut = body.rut.trim().replace(".", "").uppercase(Locale.ROOT)
+        if (rut != DEMO_RUT || body.password != DEMO_PASSWORD) {
+            throw IllegalArgumentException("RUT o contraseña de prueba incorrectos")
         }
 
         val now = System.currentTimeMillis() / 1000L
+        // Token local con formato header.payload.signature para probar la guía 02.
+        // IMPORTANTE: no está firmado ni es una credencial de autenticación real.
         val header = """{"alg":"none","typ":"JWT","mock":true}"""
-        val payload = """{"rut":"$normalizedRut","roles":["$role"],"iss":"saba-mock-debug","sub":"user-$userId","iat":$now,"exp":${now + 3600}}"""
+        val payload = """{"rut":"$DEMO_RUT","roles":["operador"],"iss":"saba-mock-debug","sub":"demo-1","iat":$now,"exp":${now + 3600}}"""
         val simulatedToken = "${encode(header)}.${encode(payload)}.MOCK_NOT_SIGNED"
 
         return LoginResponse(
             access_token = simulatedToken,
             token_type = "Bearer",
             expires_in = 3600,
-            user = UserDto(id = userId.toInt(), rut = normalizedRut)
+            user = UserDto(id = 1, rut = DEMO_RUT)
         )
     }
 
@@ -50,9 +43,6 @@ class FakeAuthApiService : AuthApiService {
             .encodeToString(value.toByteArray(Charsets.UTF_8))
 
     companion object {
-        const val ADMIN_RUT = "11.111.111-1"
-        const val JEFE_RUT = "22.222.222-2"
-        const val MANTENIMIENTO_RUT = "33.333.333-3"
         const val DEMO_RUT = "12345678-5"
         const val DEMO_PASSWORD = "Password123"
     }
