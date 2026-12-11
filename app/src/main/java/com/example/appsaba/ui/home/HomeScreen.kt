@@ -47,7 +47,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.appsaba.BuildConfig
+import com.example.appsaba.domain.model.AppRole
+import com.example.appsaba.core.jwt.JwtDecoder
+import com.example.appsaba.ui.navigation.ProfileUiPolicy
 import com.example.appsaba.domain.model.SessionUser
 import com.example.appsaba.domain.model.Parking
 import com.example.appsaba.domain.model.Service
@@ -64,13 +66,16 @@ fun HomeScreen(
     onLogout: () -> Unit = {},
     onOpenLocalData: () -> Unit = {},
     onOpenGuides: () -> Unit = {},
-    onReportIncident: () -> Unit = {}
+    onReportIncident: () -> Unit = {},
+    userRole: AppRole = AppRole.UNASSIGNED,
+    onOpenMaintenance: () -> Unit = {}
 ) {
     val viewModel: HomeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val state by viewModel.uiState.collectAsState()
     LaunchedEffect(accessToken) { viewModel.setSessionToken(accessToken) }
+    val currentUser = remember(accessToken) { JwtDecoder.decode(accessToken).getOrNull() }
     HomeContent(
-        state = state,
+        state = state.copy(user = currentUser),
         cognitoAccessToken = cognitoAccessToken,
         parkings = state.parkings,
         selectedParkingId = state.selectedParkingId,
@@ -79,7 +84,9 @@ fun HomeScreen(
         onLogout = onLogout,
         onOpenLocalData = onOpenLocalData,
         onOpenGuides = onOpenGuides,
-        onReportIncident = onReportIncident
+        onReportIncident = onReportIncident,
+        userRole = userRole,
+        onOpenMaintenance = onOpenMaintenance
     )
 
 }
@@ -95,66 +102,135 @@ fun HomeContent(
     onLogout: () -> Unit = {},
     onOpenLocalData: () -> Unit = {},
     onOpenGuides: () -> Unit = {},
-    onReportIncident: () -> Unit = {}
+    onReportIncident: () -> Unit = {},
+    userRole: AppRole = state.user?.appRole ?: AppRole.UNASSIGNED,
+    onOpenMaintenance: () -> Unit = {}
 ) {
-    var detail by remember { mutableStateOf<Service?>(null) }
+    var detail by remember(userRole, state.user?.sub) { mutableStateOf<Service?>(null) }
     val parking = parkings.firstOrNull { it.id == selectedParkingId }
     val ownServices = services.filter { it.parkingId == selectedParkingId }
+    val canManage = ProfileUiPolicy.canManageParkings(userRole)
+    val worker = ProfileUiPolicy.isWorker(userRole)
 
-    // Estructura visual, estilos y acciones del Home de la compañera.
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            "Estado operacional",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
-        )
+        ProfileWelcome(state.user?.displayName ?: "Usuario", userRole, onLogout)
+        when {
+            userRole == AppRole.UNASSIGNED -> {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Acceso pendiente", style = MaterialTheme.typography.titleMedium)
+                        Text("Inicia sesión con una cuenta Cognito que tenga un grupo de SABA válido.")
+                        if (state.user?.isExpired == true) Text("Sesión expirada.", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+            userRole == AppRole.CUSTOMER -> {
+                Text("Estacionamientos", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("Consulta el estado y la capacidad registrada de los estacionamientos.", style = MaterialTheme.typography.bodyMedium)
+                AmazonExtra(cognitoAccessToken, canManage = false)
+            }
+            worker -> {
+                Text("Estado operacional", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (parkings.size > 1) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        parkings.forEach { item ->
+                            FilterChip(selected = item.id == selectedParkingId,
+                                onClick = { onSelectParking(item.id) }, label = { Text(item.name) })
+                        }
+                    }
+                }
+                OperationalSummary(ownServices)
+                if (parking == null) {
+                    EmptyState(onOpenLocalData, canManage)
+                } else {
+                    ParkingStatusCard(parking, ownServices, onServiceClick = { detail = it })
+                    Button(onClick = onReportIncident, modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
+                        Text("Reportar falla crítica")
+                    }
+                }
+                QuickActionsCard(userRole, onOpenLocalData, onOpenGuides, onReportIncident, onOpenMaintenance)
+                AmazonExtra(cognitoAccessToken, canManage)
+            }
+        }
+        SessionCard(state, onOpenLocalData, onLogout, canManage)
+    }
 
-        if (parkings.size > 1) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                parkings.forEach { p ->
-                    FilterChip(
-                        selected = p.id == selectedParkingId,
-                        onClick = { onSelectParking(p.id) },
-                        label = { Text(p.name) }
-                    )
+    if (worker) detail?.let { service ->
+        ServiceDetailDialog(service = service, onDismiss = { detail = null },
+            onProcedure = { detail = null; onOpenGuides() },
+            onReport = { detail = null; onReportIncident() },
+            onContactSau = { detail = null; onOpenGuides() })
+    }
+}
+
+@Composable
+private fun ProfileWelcome(name: String, role: AppRole, onLogout: () -> Unit) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(
+        containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("SABA · ${ProfileUiPolicy.label(role)}", style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text("Bienvenido, $name", style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(when (role) {
+                AppRole.ADMIN -> "Administración de estacionamientos y operación"
+                AppRole.PARKING_LEADER -> "Supervisión del estado operacional"
+                AppRole.MAINTENANCE_TEAM -> "Monitoreo y atención de equipos"
+                AppRole.CUSTOMER -> "Encuentra tu estacionamiento"
+                AppRole.UNASSIGNED -> "No hay permisos funcionales asignados"
+            }, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            TextButton(onClick = onLogout) { Text("Cerrar sesión") }
+        }
+    }
+}
+
+@Composable
+private fun OperationalSummary(services: List<Service>) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(
+        containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Resumen general", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Equipos del estacionamiento seleccionado · Room", style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Operativos" to services.count { it.status == "operativo" },
+                    "Degradados" to services.count { it.status == "degradado" },
+                    "Con fallas" to services.count { it.status == "fuera-servicio" }).forEach { (label, count) ->
+                    Column(Modifier.weight(1f)) {
+                        Text(count.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(label, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
-
-        if (parking == null) {
-            EmptyState(onOpenLocalData)
-        } else {
-            ParkingStatusCard(parking, ownServices, onServiceClick = { detail = it })
-            Button(
-                onClick = onReportIncident,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-            ) { Text("Reportar falla crítica") }
-        }
-
-        SessionCard(state, onOpenLocalData, onLogout)
-        AmazonExtra(cognitoAccessToken)
     }
+}
 
-    detail?.let { service ->
-        ServiceDetailDialog(
-            service = service,
-            onDismiss = { detail = null },
-            onProcedure = { detail = null; onOpenGuides() },
-            onReport = { detail = null; onReportIncident() },
-            onContactSau = { detail = null; onOpenGuides() }
-        )
+@Composable
+private fun QuickActionsCard(role: AppRole, onOpenLocalData: () -> Unit,
+    onOpenGuides: () -> Unit, onReportIncident: () -> Unit, onOpenMaintenance: () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Acciones rápidas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (role == AppRole.MAINTENANCE_TEAM) {
+                Button(onClick = onOpenMaintenance, modifier = Modifier.fillMaxWidth()) { Text("Revisar equipos") }
+            } else {
+                Button(onClick = onReportIncident, modifier = Modifier.fillMaxWidth()) { Text("Gestionar incidencias") }
+            }
+            if (role == AppRole.MAINTENANCE_TEAM) {
+                OutlinedButton(onClick = onReportIncident, modifier = Modifier.fillMaxWidth()) { Text("Gestionar incidencias") }
+            } else {
+                OutlinedButton(onClick = onOpenMaintenance, modifier = Modifier.fillMaxWidth()) { Text("Revisar equipos") }
+            }
+            OutlinedButton(onClick = onOpenGuides, modifier = Modifier.fillMaxWidth()) { Text("Consultar guías técnicas") }
+            if (ProfileUiPolicy.canManageParkings(role)) {
+                OutlinedButton(onClick = onOpenLocalData, modifier = Modifier.fillMaxWidth()) { Text("Administrar datos locales (Room)") }
+            }
+        }
     }
 }
 
@@ -180,6 +256,9 @@ private fun ParkingStatusCard(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
+            val location = listOf(parking.commune, parking.address).filter { it.isNotBlank() }.joinToString(" · ")
+            if (location.isNotBlank()) Text(location, style = MaterialTheme.typography.bodySmall)
+            ParkingCapacity(parking)
             Text(banner, style = MaterialTheme.typography.bodyMedium)
             services.forEach { service ->
                 ServiceRow(service, onClick = { onServiceClick(service) })
@@ -245,36 +324,38 @@ private fun ServiceDetailDialog(
 }
 
 @Composable
-private fun EmptyState(onOpenLocalData: () -> Unit) {
+private fun EmptyState(onOpenLocalData: () -> Unit, canManage: Boolean) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 "Aún no hay estacionamientos registrados.",
                 style = MaterialTheme.typography.bodyLarge
             )
-            Text("Crea uno (y sus servicios) en la sección de datos locales para ver su estado aquí.")
-            Button(onClick = onOpenLocalData) { Text("Administrar datos locales") }
+            if (canManage) {
+                Text("Crea uno (y sus servicios) en la sección de datos locales para ver su estado aquí.")
+                Button(onClick = onOpenLocalData) { Text("Administrar datos locales") }
+            } else Text("Solicita al administrador que registre el estacionamiento y sus equipos.")
         }
     }
 }
 
 
 @Composable
-private fun SessionCard(state: HomeUiState, onOpenLocalData: () -> Unit, onLogout: () -> Unit) {
+private fun SessionCard(state: HomeUiState, onOpenLocalData: () -> Unit, onLogout: () -> Unit, canManage: Boolean) {
     var showDetails by remember { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val user = state.user
             if (user != null) {
-                Text("Usuario: ${user.rut}", style = MaterialTheme.typography.bodyMedium)
+                Text("Usuario: ${user.displayName}", style = MaterialTheme.typography.bodyMedium)
                 Text(
                     "Roles: ${user.roles.joinToString()}",
                     style = MaterialTheme.typography.bodySmall
                 )
-                TextButton(onClick = { showDetails = !showDetails }) {
+                if (canManage) TextButton(onClick = { showDetails = !showDetails }) {
                     Text(if (showDetails) "Ocultar detalles de sesión" else "Ver detalles de sesión")
                 }
-                if (showDetails) {
+                if (canManage && showDetails) {
                     Text("ID (sub): ${user.sub}", style = MaterialTheme.typography.bodySmall)
                     Text("Emisor: ${user.iss}", style = MaterialTheme.typography.bodySmall)
                     Text(
@@ -293,7 +374,7 @@ private fun SessionCard(state: HomeUiState, onOpenLocalData: () -> Unit, onLogou
             } else {
                 Text(state.decodeError ?: "Cargando sesión...")
             }
-            OutlinedButton(onClick = onOpenLocalData, modifier = Modifier.fillMaxWidth()) {
+            if (canManage) OutlinedButton(onClick = onOpenLocalData, modifier = Modifier.fillMaxWidth()) {
                 Text("Administrar datos locales (Room)")
             }
             OutlinedButton(
@@ -314,7 +395,7 @@ private fun formatEpoch(epochSeconds: Long): String {
 
 /** Complemento visual, no sustituye el Home de la compañera. */
 @Composable
-private fun AmazonExtra(accessToken: String?) {
+private fun AmazonExtra(accessToken: String?, canManage: Boolean) {
     if (!LocalInspectionMode.current) {
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -322,15 +403,15 @@ private fun AmazonExtra(accessToken: String?) {
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    "BFF · Retrofit",
+                    if (canManage) "BFF · Retrofit" else "Estacionamientos registrados",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    "Estacionamientos del servidor y caché Room",
+                    if (canManage) "Estacionamientos del servidor y caché Room" else "Datos del servidor · última sincronización disponible",
                     style = MaterialTheme.typography.bodySmall
                 )
-                Ec2ParkingsSection(accessToken = accessToken)
+                Ec2ParkingsSection(accessToken = accessToken, canManage = canManage)
             }
         }
     }
@@ -361,6 +442,7 @@ private fun HomeContentPreview() {
             state = HomeUiState(
                 user = SessionUser("1234567", listOf("superadmin"), "iss", "1", 0, 0)
             ),
+            userRole = AppRole.ADMIN,
             parkings = listOf(parking),
             selectedParkingId = 1,
             services = listOf(

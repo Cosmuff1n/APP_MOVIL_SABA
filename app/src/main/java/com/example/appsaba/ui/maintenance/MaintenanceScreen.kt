@@ -54,7 +54,7 @@ private fun statusColor(s: String): Color = when (s) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MaintenanceScreen(onManageEquipment: () -> Unit = {}) {
+fun MaintenanceScreen(canManageEquipment: Boolean = false, onManageEquipment: () -> Unit = {}) {
     val context = LocalContext.current
     val vm: MaintenanceViewModel = viewModel()
     val incidentVm: IncidentViewModel = viewModel()
@@ -149,7 +149,7 @@ fun MaintenanceScreen(onManageEquipment: () -> Unit = {}) {
                         Text("Reportar falla crítica")
                     }
                 }
-                OutlinedButton(onClick = onManageEquipment, modifier = Modifier.fillMaxWidth()) {
+                if (canManageEquipment) OutlinedButton(onClick = onManageEquipment, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.Settings, null)
                     Spacer(Modifier.width(8.dp))
                     Text("Administrar equipos locales (Room)")
