@@ -24,25 +24,59 @@ public class EquipmentClientImpl implements EquipmentClient {
         factory.setReadTimeout(Duration.ofSeconds(5));
         this.client = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
     }
+
     EquipmentClientImpl(RestClient client) { this.client = client; }
-    @Override public ResponseEntity<String> list(long parkingId, String authorization) {
-        return client.get().uri(COLLECTION, parkingId).header(HttpHeaders.AUTHORIZATION, authorization)
-                .retrieve().toEntity(String.class);
+
+    /**
+     * Conserva estado, cuerpo y metadatos necesarios, sin reenviar encabezados
+     * de transporte. Tomcat calcula Transfer-Encoding y Content-Length.
+     */
+    private ResponseEntity<String> sanitizeResponse(ResponseEntity<String> response) {
+        HttpHeaders headers = new HttpHeaders();
+        if (response.getHeaders().getContentType() != null) {
+            headers.setContentType(response.getHeaders().getContentType());
+        }
+        if (response.getHeaders().getLocation() != null) {
+            headers.setLocation(response.getHeaders().getLocation());
+        }
+        return new ResponseEntity<>(response.getBody(), headers, response.getStatusCode());
     }
-    @Override public ResponseEntity<String> get(long parkingId, long serviceId, String authorization) {
-        return client.get().uri(ITEM, parkingId, serviceId).header(HttpHeaders.AUTHORIZATION, authorization)
-                .retrieve().toEntity(String.class);
+
+    @Override
+    public ResponseEntity<String> list(long parkingId, String authorization) {
+        return sanitizeResponse(client.get().uri(COLLECTION, parkingId)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .retrieve().toEntity(String.class));
     }
-    @Override public ResponseEntity<String> create(long parkingId, String json, String authorization) {
-        return client.post().uri(COLLECTION, parkingId).header(HttpHeaders.AUTHORIZATION, authorization)
-                .contentType(MediaType.APPLICATION_JSON).body(json).retrieve().toEntity(String.class);
+
+    @Override
+    public ResponseEntity<String> get(long parkingId, long serviceId, String authorization) {
+        return sanitizeResponse(client.get().uri(ITEM, parkingId, serviceId)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .retrieve().toEntity(String.class));
     }
-    @Override public ResponseEntity<String> update(long parkingId, long serviceId, String json, String authorization) {
-        return client.put().uri(ITEM, parkingId, serviceId).header(HttpHeaders.AUTHORIZATION, authorization)
-                .contentType(MediaType.APPLICATION_JSON).body(json).retrieve().toEntity(String.class);
+
+    @Override
+    public ResponseEntity<String> create(long parkingId, String json, String authorization) {
+        return sanitizeResponse(client.post().uri(COLLECTION, parkingId)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .contentType(MediaType.APPLICATION_JSON).body(json)
+                .retrieve().toEntity(String.class));
     }
-    @Override public ResponseEntity<String> retire(long parkingId, long serviceId, String revision, String authorization) {
-        return client.delete().uri(ITEM, parkingId, serviceId).header(HttpHeaders.AUTHORIZATION, authorization)
-                .header(HttpHeaders.IF_MATCH, revision).retrieve().toEntity(String.class);
+
+    @Override
+    public ResponseEntity<String> update(long parkingId, long serviceId, String json, String authorization) {
+        return sanitizeResponse(client.put().uri(ITEM, parkingId, serviceId)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .contentType(MediaType.APPLICATION_JSON).body(json)
+                .retrieve().toEntity(String.class));
+    }
+
+    @Override
+    public ResponseEntity<String> retire(long parkingId, long serviceId, String revision, String authorization) {
+        return sanitizeResponse(client.delete().uri(ITEM, parkingId, serviceId)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .header(HttpHeaders.IF_MATCH, revision)
+                .retrieve().toEntity(String.class));
     }
 }
