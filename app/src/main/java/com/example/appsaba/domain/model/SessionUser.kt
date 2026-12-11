@@ -1,16 +1,28 @@
 package com.example.appsaba.domain.model
 
-// data class = solo datos comparables/copiables (ver 01 Paso 3). Calca los claims del JWT.
-// roles con default vacío para no crashear si el backend no lo manda.
+/** Identidad para presentación; no sustituye la autorización del servidor. */
 data class SessionUser(
     val rut: String = "",
     val roles: List<String> = emptyList(),
     val iss: String = "",
     val sub: String = "",
     val iat: Long = 0,
-    val exp: Long = 0
+    val exp: Long = 0,
+    val name: String = "",
+    val cognitoGroups: List<String> = emptyList(),
+    val tokenUse: String = ""
 ) {
-    // Derivado: segundos restantes. Negativo = expirado.
     val secondsRemaining: Long get() = exp - (System.currentTimeMillis() / 1000)
     val isExpired: Boolean get() = secondsRemaining <= 0
+
+    val displayName: String get() = name.ifBlank { rut.ifBlank { "Usuario" } }
+
+    // Los roles locales y el nombre visible no otorgan perfiles de Cognito.
+    // Solo para la UI: el BFF debe validar y autorizar el Access Token.
+    val appRole: AppRole
+        get() = if (tokenUse == "id" && !isExpired) {
+            AppRole.fromGroups(cognitoGroups)
+        } else {
+            AppRole.UNASSIGNED
+        }
 }
