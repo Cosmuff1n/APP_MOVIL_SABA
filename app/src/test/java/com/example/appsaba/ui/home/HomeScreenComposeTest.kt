@@ -8,8 +8,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import com.example.appsaba.domain.model.AppRole
 import com.example.appsaba.domain.model.Parking
 import com.example.appsaba.ui.common.ScreenTestViewModelOwner
 import io.mockk.every
@@ -41,7 +42,7 @@ class HomeScreenComposeTest {
 
     @Test fun sinParkingMuestraEstadoVacioYNavegaADatos() {
         var clicks = 0
-        setHomeContent { HomeContent(state = HomeUiState(), onOpenLocalData = { clicks++ }) }
+        setHomeContent { HomeContent(state = HomeUiState(), userRole = AppRole.ADMIN, onOpenLocalData = { clicks++ }) }
         compose.onNodeWithText("Aún no hay estacionamientos registrados.").assertExists()
         compose.onNodeWithText("Administrar datos locales").clickAction()
         assertEquals(1, clicks)
@@ -52,7 +53,7 @@ class HomeScreenComposeTest {
         val parking = Parking(id = 2, name = "Plaza Norte", address = "Ruta 1")
         setHomeContent {
             HomeContent(
-                state = HomeUiState(), parkings = listOf(parking), selectedParkingId = 2,
+                state = HomeUiState(), userRole = AppRole.PARKING_LEADER, parkings = listOf(parking), selectedParkingId = 2,
                 onReportIncident = { reportes++ }
             )
         }
@@ -66,7 +67,7 @@ class HomeScreenComposeTest {
         val parkings = listOf(Parking(id = 1, name = "Uno", address = "A"), Parking(id = 2, name = "Dos", address = "B"))
         setHomeContent {
             HomeContent(
-                state = HomeUiState(), parkings = parkings, selectedParkingId = 1,
+                state = HomeUiState(), userRole = AppRole.PARKING_LEADER, parkings = parkings, selectedParkingId = 1,
                 onSelectParking = { selected = it }
             )
         }
@@ -84,10 +85,41 @@ class HomeScreenComposeTest {
                 HomeScreen(accessToken = "token-simulado", onLogout = { closes++ })
             }
         }
-        compose.onNodeWithText("Cerrar sesión").performClick()
+        compose.onAllNodesWithText("Cerrar sesión")[0].clickAction()
         assertEquals(1, closes)
         verify { vm.setSessionToken("token-simulado") }
     }
+
+    @Test fun clienteNoVeAccionesAdministrativasNiTecnicas() {
+        val parking = Parking(id = 2, name = "Plaza Norte", address = "Ruta 1")
+        setHomeContent {
+            HomeContent(state = HomeUiState(), userRole = AppRole.CUSTOMER,
+                parkings = listOf(parking), selectedParkingId = 2)
+        }
+        compose.onNodeWithText("Estacionamientos").assertExists()
+        compose.onNodeWithText("Estado operacional").assertDoesNotExist()
+        compose.onNodeWithText("Reportar falla crítica").assertDoesNotExist()
+        compose.onNodeWithText("Administrar datos locales").assertDoesNotExist()
+        compose.onNodeWithText("Administrar datos locales (Room)").assertDoesNotExist()
+    }
+
+    @Test fun sinRolNoVeFuncionesInternasNiRemotas() {
+        setHomeContent { HomeContent(state = HomeUiState(), userRole = AppRole.UNASSIGNED) }
+        compose.onNodeWithText("Acceso pendiente").assertExists()
+        compose.onNodeWithText("Estado operacional").assertDoesNotExist()
+        compose.onNodeWithText("Administrar datos locales (Room)").assertDoesNotExist()
+        compose.onNodeWithText("Estacionamientos registrados").assertDoesNotExist()
+        compose.onNodeWithText("BFF · Retrofit").assertDoesNotExist()
+    }
+
+    @Test fun jefePuedeSupervisarPeroNoAdministrarRoom() {
+        setHomeContent { HomeContent(state = HomeUiState(), userRole = AppRole.PARKING_LEADER) }
+        compose.onNodeWithText("Estado operacional").assertExists()
+        compose.onNodeWithText("Consultar guías técnicas").assertExists()
+        compose.onNodeWithText("Administrar datos locales").assertDoesNotExist()
+        compose.onNodeWithText("Administrar datos locales (Room)").assertDoesNotExist()
+    }
+
 }
 
 /** Ejecuta el click semántico de un control habilitado, sin depender de coordenadas. */

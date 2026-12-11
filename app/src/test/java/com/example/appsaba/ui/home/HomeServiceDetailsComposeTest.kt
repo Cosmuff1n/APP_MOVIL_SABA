@@ -13,6 +13,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import com.example.appsaba.domain.model.AppRole
 import com.example.appsaba.domain.model.Parking
 import com.example.appsaba.domain.model.Service
 import org.junit.Assert.assertEquals
@@ -43,13 +44,13 @@ class HomeServiceDetailsComposeTest {
         Service(id = 4, parkingId = 9, name = name, type = "lpr", status = status)
 
     @Test fun sinServiciosMuestraEstadoCorrespondiente() {
-        setHomeContent { HomeContent(state = HomeUiState(), parkings = listOf(parking), selectedParkingId = 9) }
+        setHomeContent { HomeContent(state = HomeUiState(), userRole = AppRole.MAINTENANCE_TEAM, parkings = listOf(parking), selectedParkingId = 9) }
         compose.onNodeWithText("Sin servicios registrados").assertExists()
     }
 
     @Test fun todosOperativosPresentaEstadoCorrecto() {
         setHomeContent {
-            HomeContent(state = HomeUiState(), parkings = listOf(parking), selectedParkingId = 9,
+            HomeContent(state = HomeUiState(), userRole = AppRole.MAINTENANCE_TEAM, parkings = listOf(parking), selectedParkingId = 9,
                 services = listOf(service()))
         }
         compose.onNodeWithText("Todo operativo").assertExists()
@@ -58,7 +59,7 @@ class HomeServiceDetailsComposeTest {
 
     @Test fun unServicioDegradadoAlteraElBanner() {
         setHomeContent {
-            HomeContent(state = HomeUiState(), parkings = listOf(parking), selectedParkingId = 9,
+            HomeContent(state = HomeUiState(), userRole = AppRole.MAINTENANCE_TEAM, parkings = listOf(parking), selectedParkingId = 9,
                 services = listOf(service("degradado")))
         }
         compose.onNodeWithText("Con servicios degradados").assertExists()
@@ -66,7 +67,7 @@ class HomeServiceDetailsComposeTest {
 
     @Test fun fueraDeServicioTienePrioridadSobreDegradado() {
         setHomeContent {
-            HomeContent(state = HomeUiState(), parkings = listOf(parking), selectedParkingId = 9,
+            HomeContent(state = HomeUiState(), userRole = AppRole.MAINTENANCE_TEAM, parkings = listOf(parking), selectedParkingId = 9,
                 services = listOf(service("degradado"), service("fuera-servicio", "POS de entrada")))
         }
         compose.onNodeWithText("Con servicios fuera de servicio").assertExists()
@@ -75,7 +76,7 @@ class HomeServiceDetailsComposeTest {
     @Test fun abrirDetalleYVerProcedimientoLlamaGuia() {
         var guias = 0
         setHomeContent {
-            HomeContent(state = HomeUiState(), parkings = listOf(parking), selectedParkingId = 9,
+            HomeContent(state = HomeUiState(), userRole = AppRole.MAINTENANCE_TEAM, parkings = listOf(parking), selectedParkingId = 9,
                 services = listOf(service()), onOpenGuides = { guias++ })
         }
         compose.onNodeWithText("Lector de salida").clickAction()
@@ -86,7 +87,7 @@ class HomeServiceDetailsComposeTest {
     @Test fun abrirDetalleYReportarLlamaReporte() {
         var reportes = 0
         setHomeContent {
-            HomeContent(state = HomeUiState(), parkings = listOf(parking), selectedParkingId = 9,
+            HomeContent(state = HomeUiState(), userRole = AppRole.MAINTENANCE_TEAM, parkings = listOf(parking), selectedParkingId = 9,
                 services = listOf(service()), onReportIncident = { reportes++ })
         }
         compose.onNodeWithText("Lector de salida").clickAction()
@@ -97,7 +98,7 @@ class HomeServiceDetailsComposeTest {
     @Test fun abrirDetalleYContactarSauLlamaGuia() {
         var guias = 0
         setHomeContent {
-            HomeContent(state = HomeUiState(), parkings = listOf(parking), selectedParkingId = 9,
+            HomeContent(state = HomeUiState(), userRole = AppRole.MAINTENANCE_TEAM, parkings = listOf(parking), selectedParkingId = 9,
                 services = listOf(service()), onOpenGuides = { guias++ })
         }
         compose.onNodeWithText("Lector de salida").clickAction()
@@ -107,7 +108,7 @@ class HomeServiceDetailsComposeTest {
 
     @Test fun cerrarDetalleMantienePantallaPrincipal() {
         setHomeContent {
-            HomeContent(state = HomeUiState(), parkings = listOf(parking), selectedParkingId = 9,
+            HomeContent(state = HomeUiState(), userRole = AppRole.MAINTENANCE_TEAM, parkings = listOf(parking), selectedParkingId = 9,
                 services = listOf(service()))
         }
         compose.onNodeWithText("Lector de salida").clickAction()

@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 class MaintenanceScreenComposeTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun show(onManage: () -> Unit = {}) {
+    private fun show(canManageEquipment: Boolean = false, onManage: () -> Unit = {}) {
         val maintenance = mockk<MaintenanceViewModel>(relaxed = true)
         val incidents = mockk<IncidentViewModel>(relaxed = true)
         every { maintenance.uiState } returns MutableStateFlow(MaintenanceUiState())
@@ -31,7 +31,7 @@ class MaintenanceScreenComposeTest {
         val owner = ScreenTestViewModelOwner(maintenance, incidents)
         compose.setContent {
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-                MaintenanceScreen(onManageEquipment = onManage)
+                MaintenanceScreen(canManageEquipment = canManageEquipment, onManageEquipment = onManage)
             }
         }
     }
@@ -44,8 +44,14 @@ class MaintenanceScreenComposeTest {
 
     @Test fun botonAdministrarEquiposInvocaNavegacion() {
         var navigations = 0
-        show(onManage = { navigations++ })
+        show(canManageEquipment = true, onManage = { navigations++ })
         compose.onNodeWithText("Administrar equipos locales (Room)").performClick()
         assertEquals(1, navigations)
+    }
+
+    @Test fun trabajadorSinPermisoNoVeAdministracionDeEquipos() {
+        show(canManageEquipment = false)
+        compose.onNodeWithText("Panel de mantenimiento").assertExists()
+        compose.onNodeWithText("Administrar equipos locales (Room)").assertDoesNotExist()
     }
 }
