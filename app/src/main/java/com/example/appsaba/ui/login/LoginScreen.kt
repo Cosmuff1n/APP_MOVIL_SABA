@@ -148,68 +148,68 @@ fun LoginContent(
                     "RUT: 12.345.678-5   |   Clave: Password123",
                     style = MaterialTheme.typography.bodySmall
                 )
-            }
 
-            OutlinedTextField(
-                value = state.rut,
-                onValueChange = onRutChange,
-                label = { Text("RUT") },
-                singleLine = true,
-                isError = state.rutError != null,
-                supportingText = { state.rutError?.let { Text(it) } },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Text,
-                    imeAction = ImeAction.Next
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
+                OutlinedTextField(
+                    value = state.rut,
+                    onValueChange = onRutChange,
+                    label = { Text("RUT") },
+                    singleLine = true,
+                    isError = state.rutError != null,
+                    supportingText = { state.rutError?.let { Text(it) } },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Text,
+                        imeAction = ImeAction.Next
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
 
-            OutlinedTextField(
-                value = state.password,
-                onValueChange = onPasswordChange,
-                label = { Text("Contraseña") },
-                singleLine = true,
-                isError = state.passwordError != null,
-                supportingText = { state.passwordError?.let { Text(it) } },
-                visualTransformation = if (state.isPasswordVisible)
-                    VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    IconButton(onClick = onTogglePassword) {
-                        Icon(
-                            imageVector = if (state.isPasswordVisible)
-                                Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                            contentDescription = if (state.isPasswordVisible)
-                                "Ocultar contraseña" else "Mostrar contraseña"
+                OutlinedTextField(
+                    value = state.password,
+                    onValueChange = onPasswordChange,
+                    label = { Text("Contraseña") },
+                    singleLine = true,
+                    isError = state.passwordError != null,
+                    supportingText = { state.passwordError?.let { Text(it) } },
+                    visualTransformation = if (state.isPasswordVisible)
+                        VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = onTogglePassword) {
+                            Icon(
+                                imageVector = if (state.isPasswordVisible)
+                                    Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                contentDescription = if (state.isPasswordVisible)
+                                    "Ocultar contraseña" else "Mostrar contraseña"
+                            )
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { onLoginClick() }),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Button(
+                    onClick = onLoginClick,
+                    enabled = state.canSubmit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    if (state.isLoading) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.height(24.dp)
                         )
+                    } else {
+                        Text("Ingresar a terreno")
                     }
-                },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done
-                ),
-                keyboardActions = KeyboardActions(onDone = { onLoginClick() }),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Button(
-                onClick = onLoginClick,
-                enabled = state.canSubmit,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-            ) {
-                if (state.isLoading) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.height(24.dp)
-                    )
-                } else {
-                    Text("Ingresar a terreno")
                 }
             }
 
-            // Prueba real de Cognito; se mantiene independiente del login simulado.
+            // Cognito es el acceso de producción; el formulario local queda disponible en debug.
             if (onCognitoClick != null) {
                 OutlinedButton(
                     onClick = onCognitoClick,
@@ -224,7 +224,7 @@ fun LoginContent(
                             modifier = Modifier.height(24.dp)
                         )
                     } else {
-                        Text("Probar inicio de sesión con Cognito")
+                        Text(if (BuildConfig.DEBUG) "Probar inicio de sesión con Cognito" else "Iniciar sesión")
                     }
                 }
                 cognitoMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
