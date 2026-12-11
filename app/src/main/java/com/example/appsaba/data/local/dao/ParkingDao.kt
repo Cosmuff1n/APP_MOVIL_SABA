@@ -29,14 +29,18 @@ interface ParkingDao {
     fun observeActive(): Flow<List<ParkingEntity>>
 
     /** EC2 uses the same parkings table, with a disjoint key range and metadata. */
-    @Query("SELECT * FROM parkings WHERE remoteId IS NOT NULL ORDER BY name COLLATE NOCASE ASC")
+    @Query("SELECT * FROM parkings WHERE remoteId IS NOT NULL AND lastSyncedAt IS NOT NULL ORDER BY name COLLATE NOCASE ASC")
     fun observeRemote(): Flow<List<ParkingEntity>>
 
     @Upsert
     suspend fun upsertRemote(parking: ParkingEntity)
 
-    @Query("DELETE FROM parkings WHERE remoteId = :remoteId")
+    /** Invalida la cache sin eliminar referencias de equipos, incidencias o usuarios. */
+    @Query("UPDATE parkings SET lastSyncedAt = NULL WHERE remoteId = :remoteId")
     suspend fun deleteCachedRemote(remoteId: Long)
+
+    @Query("SELECT remoteId FROM parkings WHERE remoteId IS NOT NULL AND lastSyncedAt IS NOT NULL")
+    suspend fun visibleRemoteIds(): List<Long?>
 
     @Query("SELECT * FROM parkings WHERE id = :parkingId LIMIT 1")
     suspend fun getById(parkingId: Long): ParkingEntity?

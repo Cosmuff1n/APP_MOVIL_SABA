@@ -1,6 +1,9 @@
 package com.example.appsaba.data.repository
 
 import com.example.appsaba.domain.model.Incident
+import com.example.appsaba.domain.model.RemoteIncidentReport
+import retrofit2.HttpException
+import java.io.IOException
 import com.example.appsaba.data.remote.datasource.IncidentRemoteDataSource
 import com.example.appsaba.data.remote.dto.BffIncidentDto
 import java.util.UUID
@@ -54,6 +57,26 @@ class IncidentRepositoryImpl @Inject constructor(
             failureType = failureType.trim(), description = description.trim(), status = status
         )
         return remote.create(token, request).toDomain()
+    }
+
+    override suspend fun createRemoteReport(token: String, report: RemoteIncidentReport): Incident {
+        require(report.isValid) { "Reporte remoto invalido" }
+        val request = BffIncidentDto(ticketCode = report.ticketCode, parkingId = report.parkingId,
+            serviceId = report.serviceId, reporterName = report.reporterName.trim(),
+            failureType = report.failureType.trim(), description = report.description.trim(), status = report.status)
+        // El servidor ya garantiza ticketCode unico. No repetir POST automaticamente.
+        // Si se perdio la respuesta o se reintenta el mismo codigo, comprobar por GET.
+        val saved = try {
+            remote.create(token, request).toDomain()
+        } catch (error: HttpException) {
+            if (error.code() != 409 && error.code() !in 500..599) throw error
+            remote.list(token).map { it.toDomain() }.firstOrNull(report::matches) ?: throw error
+        } catch (error: IOException) {
+            remote.list(token).map { it.toDomain() }.firstOrNull(report::matches) ?: throw error
+        }
+        require(saved.remoteId?.let { it > 0 } == true && saved.ticketCode == report.ticketCode &&
+            saved.parkingId == report.parkingId && saved.serviceId == report.serviceId) { "Identidad remota inesperada" }
+        return saved
     }
 
     override suspend fun editRemote(token: String, incident: Incident, failureType: String,

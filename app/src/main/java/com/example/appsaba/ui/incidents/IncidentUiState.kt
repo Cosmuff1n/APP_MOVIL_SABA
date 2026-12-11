@@ -3,6 +3,8 @@ package com.example.appsaba.ui.incidents
 import com.example.appsaba.domain.model.Parking
 import com.example.appsaba.domain.model.Service
 import com.example.appsaba.domain.model.Incident
+import com.example.appsaba.domain.model.RemoteEquipment
+import com.example.appsaba.domain.model.RemoteIncidentReport
 
 data class IncidentUiState(
     val parkings: List<Parking> = emptyList(),
@@ -17,8 +19,18 @@ data class IncidentUiState(
     val remoteFeedback: String? = null,
     val remoteAvailable: Boolean = false,
     val reportDraft: IncidentReportDraft = IncidentReportDraft(),
-    val editDraft: IncidentEditDraft? = null
+    val editDraft: IncidentEditDraft? = null,
+    val remoteCatalog: RemoteIncidentCatalog = RemoteIncidentCatalog(),
+    val remoteReportCode: String? = null,
+    val remoteReportUncertain: Boolean = false
 ) {
+    val selectedRemoteParkingId: Long?
+        get() = parkings.firstOrNull { it.id == selectedParkingId }?.remoteId
+
+    val canReportRemote: Boolean
+        get() = remoteAvailable && !remoteBusy && !remoteCatalog.loading && remoteCatalog.error == null &&
+            selectedRemoteParkingId != null && remoteCatalog.parkingId == selectedRemoteParkingId && remoteCatalog.equipment.isNotEmpty()
+
     val incidentByTicketId: Map<String, Incident>
         get() = incidents.associateBy { incident ->
             incident.remoteId?.let { "remote:$it" } ?: incident.id.toString()
@@ -28,7 +40,9 @@ data class IncidentUiState(
         get() = incidentByTicketId.map { (ticketId, incident) ->
             Ticket(
                 id = ticketId,
-                equipo = if (incident.remoteId != null) "Servicio remoto #${incident.serviceId}"
+                equipo = if (incident.remoteId != null) remoteCatalog.equipment.firstOrNull {
+                    it.remoteId == incident.serviceId && it.remoteParkingId == incident.parkingId
+                }?.name ?: "Servicio remoto #${incident.serviceId}"
                     else services.firstOrNull { it.id == incident.serviceId }?.name ?: "Equipo #${incident.serviceId}",
                 tipoFalla = incident.failureType,
                 estado = when (incident.status) {
@@ -65,7 +79,7 @@ data class IncidentReportDraft(
     val description: String = ""
 ) {
     val isValid: Boolean
-        get() = serviceId != null && failure.isNotBlank() && failure.trim().length <= 120 &&
+        get() = serviceId?.let { it > 0 } == true && failure.isNotBlank() && failure.trim().length <= 120 &&
             description.isNotBlank() && description.length <= 240 && severity != EstadoEquipo.FUNCIONAL
 }
 
@@ -80,4 +94,25 @@ data class IncidentEditDraft(
         get() = incident.remoteId?.let { it > 0 } == true && !incident.isResolved &&
             failure.isNotBlank() && failure.trim().length <= 120 && description.isNotBlank() &&
             description.trim().length <= 240 && status in setOf("degradado", "fuera-servicio")
+}
+
+/** Catalogo en memoria ligado al estacionamiento remoto seleccionado; nunca contiene IDs Room. */
+data class RemoteIncidentCatalog(
+    val parkingId: Long? = null,
+    val equipment: List<RemoteEquipment> = emptyList(),
+    val loading: Boolean = false,
+    val error: String? = null,
+    val generation: Long = -1L
+) {
+    fun report(draft: IncidentReportDraft, code: String, reporter: String): RemoteIncidentReport? {
+        val selectedParkingId = parkingId ?: return null
+        val selectedEquipmentId = draft.serviceId ?: return null
+        if (loading || error != null || !draft.isValid || equipment.none {
+            it.remoteId == selectedEquipmentId && it.remoteParkingId == selectedParkingId
+        }) return null
+        return RemoteIncidentReport(code, selectedParkingId, selectedEquipmentId, reporter.trim(),
+            draft.failure.trim(), draft.description.trim(),
+            if (draft.severity == EstadoEquipo.FUERA_DE_SERVICIO) "fuera-servicio" else "degradado")
+            .takeIf { it.isValid }
+    }
 }

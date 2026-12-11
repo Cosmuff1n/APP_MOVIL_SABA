@@ -51,6 +51,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.appsaba.domain.model.Incident
+import com.example.appsaba.domain.model.RemoteEquipment
 import com.example.appsaba.domain.model.Parking
 import com.example.appsaba.domain.model.Service
 import com.example.appsaba.ui.components.ConfirmDelete
@@ -97,11 +99,14 @@ internal val SuccessBg = Color(0xFFE6F6EF)
 
 // Presentación del módulo de incidencias; las operaciones pertenecen al ViewModel.
 @Composable
-fun IncidentScreen(cognitoAccessToken: String? = null) {
+fun IncidentScreen(cognitoAccessToken: String? = null, idToken: String? = null) {
     val context = LocalContext.current
     val model: IncidentViewModel = viewModel()
     val uiState by model.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(cognitoAccessToken) { model.setRemoteToken(cognitoAccessToken) }
+    DisposableEffect(cognitoAccessToken, idToken) {
+        model.bindRemoteSession(cognitoAccessToken, idToken)
+        onDispose { model.setRemoteToken(null) }
+    }
     val parkings = uiState.parkings
     val selectedId = uiState.selectedParkingId
     val allServices = uiState.services
@@ -110,10 +115,10 @@ fun IncidentScreen(cognitoAccessToken: String? = null) {
     val showSheet = uiState.isReportSheetVisible
 
     // Elegir un parking real y no mostrar datos cruzados cuando cambie.
-    LaunchedEffect(parkings, selectedId) {
+    LaunchedEffect(parkings, selectedId, uiState.remoteBusy, uiState.remoteReportUncertain) {
         val valid = selectedId?.takeIf { id -> parkings.any { it.id == id } }
         val target = valid ?: parkings.firstOrNull()?.id
-        if (target != null && target != selectedId) model.selectParking(target)
+        if (target != selectedId) model.selectParking(target)
     }
     LaunchedEffect(feedback) {
         feedback?.let {
@@ -131,18 +136,20 @@ fun IncidentScreen(cognitoAccessToken: String? = null) {
         onOpenSheet = model::openSheet,
         onCloseSheet = model::closeSheet,
         onCreateTicket = { ticket ->
-            model.reportIncident(
-                selectedId,
-                services.firstOrNull { it.id == ticket.id.toLongOrNull() }?.id,
-                ticket.tipoFalla,
-                ticket.observaciones,
-                when (ticket.estado) {
-                    EstadoEquipo.FUERA_DE_SERVICIO -> "fuera-servicio"
-                    else -> "degradado"
-                },
-                ""
-            )
-            model.closeSheet()
+            if (uiState.remoteReportCode != null || selected?.remoteId != null) model.submitRemoteReport() else {
+                model.reportIncident(
+                    selectedId,
+                    services.firstOrNull { it.id == ticket.id.toLongOrNull() }?.id,
+                    ticket.tipoFalla,
+                    ticket.observaciones,
+                    when (ticket.estado) {
+                        EstadoEquipo.FUERA_DE_SERVICIO -> "fuera-servicio"
+                        else -> "degradado"
+                    },
+                    ""
+                )
+                model.closeSheet()
+            }
         },
         parkings = parkings,
         selectedParkingId = selectedId,
@@ -165,7 +172,12 @@ fun IncidentScreen(cognitoAccessToken: String? = null) {
         allowLocalReport = selected?.remoteId == null,
         onEditTicket = { ticket -> incidentByTicketId[ticket.id]?.let(model::beginRemoteEdit) },
         reportDraft = uiState.reportDraft,
-        onReportDraftChange = model::changeReportDraft
+        onReportDraftChange = model::changeReportDraft,
+        remoteSessionAvailable = !cognitoAccessToken.isNullOrBlank(),
+        remoteCatalog = if (uiState.remoteReportCode != null || selected?.remoteId != null) uiState.remoteCatalog else null,
+        canReportRemote = uiState.canReportRemote,
+        remoteReportUncertain = uiState.remoteReportUncertain,
+        onAbandonRemoteReport = model::abandonRemoteReport
     )
     uiState.editDraft?.let { draft ->
         IncidentEditDialog(
@@ -201,7 +213,12 @@ internal fun IncidentsContent(
     allowLocalReport: Boolean = true,
     onEditTicket: ((Ticket) -> Unit)? = null,
     reportDraft: IncidentReportDraft? = null,
-    onReportDraftChange: ((IncidentReportDraft) -> Unit)? = null
+    onReportDraftChange: ((IncidentReportDraft) -> Unit)? = null,
+    remoteSessionAvailable: Boolean = false,
+    remoteCatalog: RemoteIncidentCatalog? = null,
+    canReportRemote: Boolean = false,
+    remoteReportUncertain: Boolean = false,
+    onAbandonRemoteReport: () -> Unit = {}
 ) {
     val activos = tickets.count { it.activo }
 
@@ -231,7 +248,7 @@ internal fun IncidentsContent(
                 }
             }
         }
-        if (remoteAvailable) {
+        if (remoteAvailable || remoteSessionAvailable) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -247,12 +264,17 @@ internal fun IncidentsContent(
             }
         }
         item { OperationalBanner(activos) }
-        if (allowLocalReport) {
+        if (allowLocalReport || canReportRemote) {
             item { ReportButton(onClick = onOpenSheet) }
         } else {
             item {
                 Text(
-                    "Para reportar en la nube falta el catálogo remoto de equipos. Puedes consultar, editar y resolver tickets existentes.",
+                    when {
+                        remoteCatalog?.loading == true -> "Consultando equipos del servidor..."
+                        remoteCatalog?.error != null -> remoteCatalog.error
+                        !remoteAvailable -> "Inicia sesión con Cognito para reportar en la nube."
+                        else -> "No hay equipos disponibles en el catálogo remoto. Registra uno en Mantención y actualiza."
+                    },
                     fontSize = 12.sp,
                     color = TextMuted
                 )
@@ -299,7 +321,12 @@ internal fun IncidentsContent(
             onSubmit = onCreateTicket,
             services = services,
             draft = reportDraft,
-            onDraftChange = onReportDraftChange
+            onDraftChange = onReportDraftChange,
+            remoteEquipment = remoteCatalog?.equipment,
+            busy = busy,
+            remoteFeedback = remoteFeedback,
+            uncertain = remoteReportUncertain,
+            onAbandon = onAbandonRemoteReport
         )
     }
 }
@@ -778,21 +805,30 @@ fun ReportIncidentSheet(
     onSubmit: (Ticket) -> Unit,
     services: List<Service> = emptyList(),
     draft: IncidentReportDraft? = null,
-    onDraftChange: ((IncidentReportDraft) -> Unit)? = null
+    onDraftChange: ((IncidentReportDraft) -> Unit)? = null,
+    remoteEquipment: List<RemoteEquipment>? = null,
+    busy: Boolean = false,
+    remoteFeedback: String? = null,
+    uncertain: Boolean = false,
+    onAbandon: () -> Unit = {}
 ) {
     var standaloneDraft by remember { mutableStateOf(IncidentReportDraft()) }
     val currentDraft = draft ?: standaloneDraft
     fun change(next: IncidentReportDraft) {
+        if (busy || uncertain) return
         if (onDraftChange != null) onDraftChange(next) else standaloneDraft = next
     }
+    val isRemoteReport = remoteEquipment != null
+    val choices = if (isRemoteReport) remoteEquipment.orEmpty().map { it.remoteId to it.name }
+        else services.map { it.id to it.name }
     val selectedServiceId = currentDraft.serviceId
-    LaunchedEffect(services, selectedServiceId) {
-        if (services.none { it.id == selectedServiceId }) {
-            val firstId = services.firstOrNull()?.id
+    LaunchedEffect(choices, selectedServiceId, busy, uncertain) {
+        if (!uncertain && choices.none { it.first == selectedServiceId }) {
+            val firstId = choices.firstOrNull()?.first
             if (firstId != selectedServiceId) change(currentDraft.copy(serviceId = firstId))
         }
     }
-    val equipo = services.firstOrNull { it.id == selectedServiceId }
+    val equipo = choices.firstOrNull { it.first == selectedServiceId }
     val falla = currentDraft.failure
     val estado = currentDraft.severity
     val obs = currentDraft.description
@@ -838,19 +874,16 @@ fun ReportIncidentSheet(
             }
 
             FormField("Equipo afectado") {
-                if (services.isEmpty()) {
-                    Text(
-                        "No hay equipos en este parking. Agrégalos en Administrar datos locales.",
-                        color = TextMuted
-                    )
+                if (choices.isEmpty()) {
+                    Text(if (isRemoteReport) "No hay equipos remotos disponibles." else
+                        "No hay equipos en este parking. Agrégalos en Administrar datos locales.", color = TextMuted)
                 } else {
-                    // Usar ID verdadero de Room, nunca nombres ficticios del Preview.
-                    val labels = services.map { "${it.name} (#${it.id})" }
-                    val selectedLabel = equipo?.let { "${it.name} (#${it.id})" }.orEmpty()
+                    val labels = choices.map { "${it.second} (#${it.first})" }
+                    val selectedLabel = equipo?.let { "${it.second} (#${it.first})" }.orEmpty()
                     SimpleDropdown(labels, selectedLabel) { label ->
-                        change(currentDraft.copy(serviceId = services.firstOrNull {
-                            "${it.name} (#${it.id})" == label
-                        }?.id))
+                        change(currentDraft.copy(serviceId = choices.firstOrNull {
+                            "${it.second} (#${it.first})" == label
+                        }?.first))
                     }
                 }
             }
@@ -902,7 +935,7 @@ fun ReportIncidentSheet(
                 )
             }
 
-            FormField("Evidencia mediante fotografía o video (Opcional)") {
+            if (!isRemoteReport) FormField("Evidencia mediante fotografía o video (Opcional)") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -935,32 +968,38 @@ fun ReportIncidentSheet(
                 }
             }
 
-            InfoCard("Registro automático", "Ticket generado y guardado en Room (SQLite)")
+            InfoCard("Registro automático", if (isRemoteReport) "Ticket guardado en PostgreSQL mediante BFF" else "Ticket generado y guardado en Room (SQLite)")
             InfoCard(
-                "Actualización en tiempo real",
-                "Al publicar, la incidencia se mostrará en el historial local."
+                "Historial de incidencias",
+                if (isRemoteReport) "El reporte se incorpora al historial del servidor. Adjuntos remotos aún no disponibles."
+                else "Al publicar, la incidencia se mostrará en el historial local."
             )
+            if (isRemoteReport) remoteFeedback?.let { Text(it, color = TextMuted) }
+            if (uncertain) {
+                Text("No se confirmó el resultado. Reintenta el mismo ticket o consulta el historial antes de iniciar otro.", color = TextMuted)
+                TextButton(onClick = onAbandon, enabled = !busy) { Text("Cerrar y consultar historial") }
+            }
 
             Button(
                 onClick = {
                     onSubmit(
                         Ticket(
                             id = selectedServiceId?.toString().orEmpty(),
-                            equipo = equipo?.name.orEmpty(),
+                            equipo = equipo?.second.orEmpty(),
                             tipoFalla = falla,
                             estado = estado,
                             observaciones = obs
                         )
                     )
                 },
-                enabled = equipo != null && currentDraft.isValid,
+                enabled = !busy && (uncertain || (equipo != null && currentDraft.isValid)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
             ) {
-                Text("Publicar incidencia", fontWeight = FontWeight.SemiBold)
+                Text(if (busy) "Guardando..." else if (uncertain) "Reintentar mismo ticket" else "Publicar incidencia", fontWeight = FontWeight.SemiBold)
             }
         }
     }

@@ -81,7 +81,7 @@ internal fun NavigationScreen(
                     userRole = state.role,
                     onOpenMaintenance = { navigationViewModel.navigate(MainSection.MAINTENANCE) }
                 )
-                MainSection.INCIDENTS -> IncidentScreen(cognitoAccessToken = cognitoAccessToken)
+                MainSection.INCIDENTS -> IncidentScreen(cognitoAccessToken = cognitoAccessToken, idToken = accessToken)
                 MainSection.GUIDES -> GuidesScreen()
                 MainSection.MAINTENANCE -> EquipmentMaintenancePanel(
                     cognitoAccessToken = cognitoAccessToken,

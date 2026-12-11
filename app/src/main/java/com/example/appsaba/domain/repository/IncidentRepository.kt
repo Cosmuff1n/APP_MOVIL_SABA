@@ -1,6 +1,7 @@
 package com.example.appsaba.domain.repository
 
 import com.example.appsaba.domain.model.Incident
+import com.example.appsaba.domain.model.RemoteIncidentReport
 import kotlinx.coroutines.flow.Flow
 
 interface IncidentRepository {
@@ -18,6 +19,10 @@ interface IncidentRepository {
     suspend fun createRemote(token: String, parkingId: Long, serviceId: Long,
                              reporterName: String, failureType: String,
                              description: String, status: String): Incident
+    /** Envia un reporte con identidad estable para reconciliar un POST de resultado incierto. */
+    suspend fun createRemoteReport(token: String, report: RemoteIncidentReport): Incident =
+        createRemote(token, report.parkingId, report.serviceId, report.reporterName,
+            report.failureType, report.description, report.status)
     suspend fun editRemote(token: String, incident: Incident, failureType: String,
                            description: String, status: String): Incident
     suspend fun resolveRemote(token: String, incident: Incident,

@@ -71,6 +71,6 @@ class IncidentScreenComposeTest {
             }
         }
         compose.onNodeWithText("Todos los tickets").assertExists()
-        verify { vm.setRemoteToken(null) }
+        verify { vm.bindRemoteSession(null, null) }
     }
 }
