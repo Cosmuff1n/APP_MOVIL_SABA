@@ -18,10 +18,17 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
     /** Usa el singleton con MIGRATION_1_2. No reinicia ni borra las tablas previas. */
-    @Provides @Singleton fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
+    @Provides
+    @Singleton
+    fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
         AppDatabase.getInstance(context)
-    @Provides fun provideParkingDao(db: AppDatabase): ParkingDao = db.parkingDao()
-    @Provides fun provideServiceDao(db: AppDatabase): ServiceDao = db.serviceDao()
-    @Provides fun provideIncidentDao(db: AppDatabase): IncidentDao = db.incidentDao()
-    @Provides fun provideUserDao(db: AppDatabase): UserDao = db.userDao()
+
+    @Provides
+    fun provideParkingDao(db: AppDatabase): ParkingDao = db.parkingDao()
+    @Provides
+    fun provideServiceDao(db: AppDatabase): ServiceDao = db.serviceDao()
+    @Provides
+    fun provideIncidentDao(db: AppDatabase): IncidentDao = db.incidentDao()
+    @Provides
+    fun provideUserDao(db: AppDatabase): UserDao = db.userDao()
 }

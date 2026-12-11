@@ -25,7 +25,7 @@ internal class NavigationViewModel : ViewModel() {
 
     fun isCurrentSession(idToken: String, cognitoAccessToken: String?, revision: Long): Boolean =
         activeIdToken == idToken && activeAccessToken == cognitoAccessToken &&
-            sessionRevision == revision
+                sessionRevision == revision
 
     fun bindSession(idToken: String, cognitoAccessToken: String?) {
         expirationJob?.cancel()

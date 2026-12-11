@@ -37,7 +37,8 @@ abstract class AppDatabase : RoomDatabase() {
         // incidents ni users, que siguen siendo los datos locales originales.
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("""CREATE TABLE IF NOT EXISTS `remote_parkings` (
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS `remote_parkings` (
                     `id` INTEGER NOT NULL,
                     `name` TEXT NOT NULL,
                     `address` TEXT NOT NULL,
@@ -49,7 +50,8 @@ abstract class AppDatabase : RoomDatabase() {
                     `updatedAt` INTEGER NOT NULL,
                     `lastSyncedAt` INTEGER NOT NULL,
                     PRIMARY KEY(`id`)
-                )""".trimIndent())
+                )""".trimIndent()
+                )
             }
         }
 
@@ -66,12 +68,14 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_parkings_remoteId ON parkings (remoteId)")
                 // SQLite local autoincrement generates positive IDs.
                 // The remote cache uses -(remoteId+1) to avoid collisions.
-                db.execSQL("""INSERT OR IGNORE INTO parkings
+                db.execSQL(
+                    """INSERT OR IGNORE INTO parkings
                     (id, name, address, commune, totalSpaces, freeSpaces, isActive,
                      remoteId, revision, remoteUpdatedAt, lastSyncedAt)
                     SELECT -(id+1), name, address, commune, totalSpaces, freeSpaces, isActive,
                            id, revision, updatedAt, lastSyncedAt
-                    FROM remote_parkings WHERE id >= 0 AND id < 9223372036854775807""".trimIndent())
+                    FROM remote_parkings WHERE id >= 0 AND id < 9223372036854775807""".trimIndent()
+                )
                 db.execSQL("DROP TABLE IF EXISTS remote_parkings")
             }
         }
@@ -85,7 +89,8 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "saba_database"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { database -> INSTANCE = database }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+                    .also { database -> INSTANCE = database }
             }
         }
     }

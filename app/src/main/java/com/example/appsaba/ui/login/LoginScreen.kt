@@ -62,8 +62,9 @@ fun LoginScreen(
     LaunchedEffect(state.pendingCognitoIntent) {
         state.pendingCognitoIntent?.let { intent ->
             viewModel.onCognitoIntentOpened()
-            try { cognitoLauncher.launch(intent) }
-            catch (error: Exception) {
+            try {
+                cognitoLauncher.launch(intent)
+            } catch (error: Exception) {
                 viewModel.onCognitoLaunchError("No se pudo abrir Cognito: ${error.localizedMessage}")
             }
         }

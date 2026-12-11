@@ -13,6 +13,7 @@ data class Ec2ParkingDto(
     val updatedAt: Long = 0,
     val status: String = "Activo"
 )
+
 data class Ec2ParkingCreateDto(
     val name: String,
     val address: String = "",
@@ -21,6 +22,7 @@ data class Ec2ParkingCreateDto(
     val freeSpaces: Int = 0,
     val isActive: Boolean = true
 )
+
 data class Ec2ParkingPatchDto(
     val revision: Long,
     val name: String? = null,

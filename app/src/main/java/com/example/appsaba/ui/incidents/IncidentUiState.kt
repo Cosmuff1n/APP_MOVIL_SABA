@@ -29,7 +29,7 @@ data class IncidentUiState(
 
     val canReportRemote: Boolean
         get() = remoteAvailable && !remoteBusy && !remoteCatalog.loading && remoteCatalog.error == null &&
-            selectedRemoteParkingId != null && remoteCatalog.parkingId == selectedRemoteParkingId && remoteCatalog.equipment.isNotEmpty()
+                selectedRemoteParkingId != null && remoteCatalog.parkingId == selectedRemoteParkingId && remoteCatalog.equipment.isNotEmpty()
 
     val incidentByTicketId: Map<String, Incident>
         get() = incidents.associateBy { incident ->
@@ -43,7 +43,8 @@ data class IncidentUiState(
                 equipo = if (incident.remoteId != null) remoteCatalog.equipment.firstOrNull {
                     it.remoteId == incident.serviceId && it.remoteParkingId == incident.parkingId
                 }?.name ?: "Servicio remoto #${incident.serviceId}"
-                    else services.firstOrNull { it.id == incident.serviceId }?.name ?: "Equipo #${incident.serviceId}",
+                else services.firstOrNull { it.id == incident.serviceId }?.name
+                    ?: "Equipo #${incident.serviceId}",
                 tipoFalla = incident.failureType,
                 estado = when (incident.status) {
                     "fuera-servicio" -> EstadoEquipo.FUERA_DE_SERVICIO
@@ -58,8 +59,7 @@ data class IncidentUiState(
 }
 
 
-
-enum class EstadoEquipo { FUNCIONAL, DEGRADADO, FUERA_DE_SERVICIO}
+enum class EstadoEquipo { FUNCIONAL, DEGRADADO, FUERA_DE_SERVICIO }
 
 data class Ticket(
     val id: String,
@@ -80,7 +80,7 @@ data class IncidentReportDraft(
 ) {
     val isValid: Boolean
         get() = serviceId?.let { it > 0 } == true && failure.isNotBlank() && failure.trim().length <= 120 &&
-            description.isNotBlank() && description.length <= 240 && severity != EstadoEquipo.FUNCIONAL
+                description.isNotBlank() && description.length <= 240 && severity != EstadoEquipo.FUNCIONAL
 }
 
 /** PUT conserva identidad y relaciones, solo modifica datos de una incidencia abierta. */
@@ -92,8 +92,8 @@ data class IncidentEditDraft(
 ) {
     val isValid: Boolean
         get() = incident.remoteId?.let { it > 0 } == true && !incident.isResolved &&
-            failure.isNotBlank() && failure.trim().length <= 120 && description.isNotBlank() &&
-            description.trim().length <= 240 && status in setOf("degradado", "fuera-servicio")
+                failure.isNotBlank() && failure.trim().length <= 120 && description.isNotBlank() &&
+                description.trim().length <= 240 && status in setOf("degradado", "fuera-servicio")
 }
 
 /** Catalogo en memoria ligado al estacionamiento remoto seleccionado; nunca contiene IDs Room. */
@@ -108,11 +108,13 @@ data class RemoteIncidentCatalog(
         val selectedParkingId = parkingId ?: return null
         val selectedEquipmentId = draft.serviceId ?: return null
         if (loading || error != null || !draft.isValid || equipment.none {
-            it.remoteId == selectedEquipmentId && it.remoteParkingId == selectedParkingId
-        }) return null
-        return RemoteIncidentReport(code, selectedParkingId, selectedEquipmentId, reporter.trim(),
+                it.remoteId == selectedEquipmentId && it.remoteParkingId == selectedParkingId
+            }) return null
+        return RemoteIncidentReport(
+            code, selectedParkingId, selectedEquipmentId, reporter.trim(),
             draft.failure.trim(), draft.description.trim(),
-            if (draft.severity == EstadoEquipo.FUERA_DE_SERVICIO) "fuera-servicio" else "degradado")
+            if (draft.severity == EstadoEquipo.FUERA_DE_SERVICIO) "fuera-servicio" else "degradado"
+        )
             .takeIf { it.isValid }
     }
 }

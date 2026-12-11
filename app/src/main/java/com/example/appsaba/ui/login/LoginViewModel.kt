@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
 @HiltViewModel
 class LoginViewModel @Inject constructor(
     private val repository: LoginRepository,
@@ -34,7 +35,12 @@ class LoginViewModel @Inject constructor(
                 _uiState.update { it.copy(cognitoBusy = false) }
                 throw cancelled
             } catch (error: Exception) {
-                _uiState.update { it.copy(cognitoBusy = false, cognitoError = "Cognito: ${error.message ?: "No se pudo iniciar"}") }
+                _uiState.update {
+                    it.copy(
+                        cognitoBusy = false,
+                        cognitoError = "Cognito: ${error.message ?: "No se pudo iniciar"}"
+                    )
+                }
             }
         }
     }
@@ -51,18 +57,38 @@ class LoginViewModel @Inject constructor(
                         val tokens = authResult.tokens
                         _uiState.update { state ->
                             if (tokens.idToken.isNullOrBlank() || tokens.accessToken.isNullOrBlank()) {
-                                state.copy(cognitoBusy = false, cognitoError = "Cognito no devolvio los tokens requeridos")
+                                state.copy(
+                                    cognitoBusy = false,
+                                    cognitoError = "Cognito no devolvio los tokens requeridos"
+                                )
                             } else state.copy(cognitoBusy = false, cognitoTokens = tokens)
                         }
                     }
+
                     is CognitoAuthResult.Failure ->
-                        _uiState.update { it.copy(cognitoBusy = false, cognitoError = authResult.message) }
+                        _uiState.update {
+                            it.copy(
+                                cognitoBusy = false,
+                                cognitoError = authResult.message
+                            )
+                        }
+
                     CognitoAuthResult.Cancelled ->
-                        _uiState.update { it.copy(cognitoBusy = false, cognitoError = "Inicio de sesion cancelado") }
+                        _uiState.update {
+                            it.copy(
+                                cognitoBusy = false,
+                                cognitoError = "Inicio de sesion cancelado"
+                            )
+                        }
                 }
             }
         } catch (error: Exception) {
-            _uiState.update { it.copy(cognitoBusy = false, cognitoError = error.message ?: "Error de Cognito") }
+            _uiState.update {
+                it.copy(
+                    cognitoBusy = false,
+                    cognitoError = error.message ?: "Error de Cognito"
+                )
+            }
         }
     }
 
@@ -71,7 +97,13 @@ class LoginViewModel @Inject constructor(
     }
 
     fun onCognitoLaunchError(message: String) {
-        _uiState.update { it.copy(cognitoBusy = false, pendingCognitoIntent = null, cognitoError = message) }
+        _uiState.update {
+            it.copy(
+                cognitoBusy = false,
+                pendingCognitoIntent = null,
+                cognitoError = message
+            )
+        }
     }
 
     // CognitoAuthManager lo proporciona AuthModule como @Singleton.
@@ -81,6 +113,7 @@ class LoginViewModel @Inject constructor(
     // CON guion (_uiState) = PRIVADO y MUTABLE: solo el ViewModel puede escribir.
     // MutableStateFlow guarda el LoginUiState actual y notifica a cada update.
     private val _uiState = MutableStateFlow(LoginUiState())
+
     // SIN guion (uiState) = PÚBLICO y SOLO LECTURA: la UI observa pero no puede mutar directo.
     // asStateFlow() expone la vista inmutable. Patrón backing property: escritura adentro, lectura afuera.
     // Así se cumple UDF: eventos suben (funciones onX), estado baja (uiState).
@@ -147,8 +180,10 @@ class LoginViewModel @Inject constructor(
                         "No se pudo iniciar sesión. Revisa tus datos o tu conexión."
                     }
                     _uiState.update {
-                        it.copy(isLoading = false, isSuccess = false, authToken = null,
-                            loginError = message)
+                        it.copy(
+                            isLoading = false, isSuccess = false, authToken = null,
+                            loginError = message
+                        )
                     }
                 }
         }

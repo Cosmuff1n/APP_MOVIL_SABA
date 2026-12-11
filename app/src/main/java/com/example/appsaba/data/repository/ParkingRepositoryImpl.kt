@@ -25,7 +25,9 @@ class ParkingRepositoryImpl @Inject constructor(
     private val database: AppDatabase? = null
 ) : ParkingRepository {
     // Serializa escrituras/consultas remotas incluso entre instancias Hilt.
-    companion object { private val cacheLock = Mutex() }
+    companion object {
+        private val cacheLock = Mutex()
+    }
 
     private suspend fun cacheTransaction(block: suspend () -> Unit) {
         if (database != null) database.withTransaction { block() } else block()
@@ -39,7 +41,8 @@ class ParkingRepositoryImpl @Inject constructor(
     override suspend fun update(parking: Parking) = source.update(parking.toEntity())
     override suspend fun delete(parking: Parking) = source.delete(parking.toEntity())
 
-    override suspend fun refreshRemote(token: String) = cacheLock.withLock { refreshRemoteLocked(token) }
+    override suspend fun refreshRemote(token: String) =
+        cacheLock.withLock { refreshRemoteLocked(token) }
 
     private suspend fun refreshRemoteLocked(token: String) {
         // Una respuesta fallida o invalida nunca invalida la cache anterior.
@@ -53,15 +56,29 @@ class ParkingRepositoryImpl @Inject constructor(
             source.hideMissingRemote(snapshot.map { it.id }.toSet())
         }
     }
+
     override suspend fun createRemote(token: String, name: String) = cacheLock.withLock {
         remote.create(token, name); refreshRemoteLocked(token)
     }
-    override suspend fun createRemoteDetails(token: String, details: ParkingDetails): Boolean = cacheLock.withLock {
-        cacheSavedParking(remote.createDetails(token, details))
-    }
 
-    override suspend fun updateRemoteDetails(token: String, parking: Parking, details: ParkingDetails): Boolean = cacheLock.withLock {
-        cacheSavedParking(remote.updateDetails(token, remoteId(parking), revision(parking), details))
+    override suspend fun createRemoteDetails(token: String, details: ParkingDetails): Boolean =
+        cacheLock.withLock {
+            cacheSavedParking(remote.createDetails(token, details))
+        }
+
+    override suspend fun updateRemoteDetails(
+        token: String,
+        parking: Parking,
+        details: ParkingDetails
+    ): Boolean = cacheLock.withLock {
+        cacheSavedParking(
+            remote.updateDetails(
+                token,
+                remoteId(parking),
+                revision(parking),
+                details
+            )
+        )
     }
 
     // La escritura remota ya termino. Un fallo de cache no debe inducir a repetir el POST.
@@ -74,17 +91,31 @@ class ParkingRepositoryImpl @Inject constructor(
         false
     }
 
-    override suspend fun renameRemote(token: String, parking: Parking, name: String) = cacheLock.withLock {
-        remote.rename(token, remoteId(parking), revision(parking), name); refreshRemoteLocked(token)
-    }
+    override suspend fun renameRemote(token: String, parking: Parking, name: String) =
+        cacheLock.withLock {
+            remote.rename(token, remoteId(parking), revision(parking), name); refreshRemoteLocked(
+            token
+        )
+        }
+
     override suspend fun toggleRemote(token: String, parking: Parking) = cacheLock.withLock {
-        remote.toggle(token, remoteId(parking), revision(parking), !parking.isActive); refreshRemoteLocked(token)
+        remote.toggle(
+            token,
+            remoteId(parking),
+            revision(parking),
+            !parking.isActive
+        ); refreshRemoteLocked(token)
     }
+
     override suspend fun deleteRemote(token: String, parking: Parking) = cacheLock.withLock {
         remote.delete(token, remoteId(parking), revision(parking))
         source.deleteCachedRemote(remoteId(parking))
         refreshRemoteLocked(token)
     }
-    private fun remoteId(parking: Parking): Long = requireNotNull(parking.remoteId) { "Parking no remoto" }
-    private fun revision(parking: Parking): Long = requireNotNull(parking.revision) { "Falta revision remota" }
+
+    private fun remoteId(parking: Parking): Long =
+        requireNotNull(parking.remoteId) { "Parking no remoto" }
+
+    private fun revision(parking: Parking): Long =
+        requireNotNull(parking.revision) { "Falta revision remota" }
 }

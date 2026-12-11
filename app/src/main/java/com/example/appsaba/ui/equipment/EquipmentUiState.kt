@@ -9,8 +9,9 @@ data class EquipmentDraft(
     val original: RemoteEquipment? = null,
     val details: EquipmentDetails = EquipmentDetails()
 ) {
-    val isValid: Boolean get() = remoteParkingId > 0 && details.validationError == null &&
-        (original == null || original.remoteParkingId == remoteParkingId)
+    val isValid: Boolean
+        get() = remoteParkingId > 0 && details.validationError == null &&
+                (original == null || original.remoteParkingId == remoteParkingId)
 }
 
 data class EquipmentUiState(
@@ -25,6 +26,8 @@ data class EquipmentUiState(
 ) {
     val selectedParking: EquipmentParking? get() = parkings.firstOrNull { it.remoteId == selectedRemoteParkingId }
     val canCreate: Boolean get() = canManage && !busy && selectedParking != null
-    fun withParking(parkingId: Long?): EquipmentUiState = copy(selectedRemoteParkingId = parkingId,
-        equipment = emptyList(), draft = null, pendingRetirement = null, feedback = null)
+    fun withParking(parkingId: Long?): EquipmentUiState = copy(
+        selectedRemoteParkingId = parkingId,
+        equipment = emptyList(), draft = null, pendingRetirement = null, feedback = null
+    )
 }

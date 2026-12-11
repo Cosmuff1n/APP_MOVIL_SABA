@@ -51,7 +51,12 @@ internal fun NavigationScreen(
     }
 
     // No mostrar permisos de la sesión anterior durante el cambio de cuenta.
-    if (!navigationViewModel.isCurrentSession(accessToken, cognitoAccessToken, state.sessionRevision)) return
+    if (!navigationViewModel.isCurrentSession(
+            accessToken,
+            cognitoAccessToken,
+            state.sessionRevision
+        )
+    ) return
 
     Scaffold(bottomBar = {
         if (state.showBottomBar) {
@@ -69,7 +74,9 @@ internal fun NavigationScreen(
             }
         }
     }) { innerPadding ->
-        Box(Modifier.fillMaxSize().padding(innerPadding)) {
+        Box(Modifier
+            .fillMaxSize()
+            .padding(innerPadding)) {
             when (state.visibleSection) {
                 MainSection.HOME -> HomeScreen(
                     accessToken = accessToken,
@@ -81,7 +88,12 @@ internal fun NavigationScreen(
                     userRole = state.role,
                     onOpenMaintenance = { navigationViewModel.navigate(MainSection.MAINTENANCE) }
                 )
-                MainSection.INCIDENTS -> IncidentScreen(cognitoAccessToken = cognitoAccessToken, idToken = accessToken)
+
+                MainSection.INCIDENTS -> IncidentScreen(
+                    cognitoAccessToken = cognitoAccessToken,
+                    idToken = accessToken
+                )
+
                 MainSection.GUIDES -> GuidesScreen()
                 MainSection.MAINTENANCE -> EquipmentMaintenancePanel(
                     cognitoAccessToken = cognitoAccessToken,
@@ -89,6 +101,7 @@ internal fun NavigationScreen(
                     onManageEquipment = { navigationViewModel.navigate(MainSection.ALL_DATA, 1) },
                     role = state.role
                 )
+
                 MainSection.ALL_DATA -> SabaDataScreen(
                     onBack = { navigationViewModel.navigate(MainSection.HOME) },
                     initialTab = state.dataInitialTab,

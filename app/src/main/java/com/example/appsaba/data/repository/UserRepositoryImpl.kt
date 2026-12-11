@@ -14,7 +14,9 @@ class UserRepositoryImpl @Inject constructor(
     private val source: UserLocalDataSource
 ) : UserRepository {
     override fun observeAll() = source.observeAll().map { it.map(UserEntity::toDomain) }
-    override fun observeByParking(parkingId: Long) = source.observeByParking(parkingId).map { it.map(UserEntity::toDomain) }
+    override fun observeByParking(parkingId: Long) =
+        source.observeByParking(parkingId).map { it.map(UserEntity::toDomain) }
+
     override suspend fun getById(userId: Long) = source.getById(userId)?.toDomain()
     override suspend fun getByRut(rut: String) = source.getByRut(rut)?.toDomain()
     override suspend fun insert(user: User) = source.insert(user.toEntity())

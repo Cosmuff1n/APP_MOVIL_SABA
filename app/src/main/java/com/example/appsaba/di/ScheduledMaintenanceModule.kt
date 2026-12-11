@@ -16,9 +16,14 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class ScheduledMaintenanceModule {
-    @Binds abstract fun bindMaintenanceSource(impl: MaintenanceRemoteDataSourceImpl): MaintenanceRemoteDataSource
-    @Binds abstract fun bindMaintenanceRepository(impl: ScheduledMaintenanceRepositoryImpl): ScheduledMaintenanceRepository
+    @Binds
+    abstract fun bindMaintenanceSource(impl: MaintenanceRemoteDataSourceImpl): MaintenanceRemoteDataSource
+    @Binds
+    abstract fun bindMaintenanceRepository(impl: ScheduledMaintenanceRepositoryImpl): ScheduledMaintenanceRepository
+
     companion object {
-        @Provides @Singleton fun provideMaintenanceApi(): BffMaintenanceApiService = BffRetrofitClient.maintenanceApi
+        @Provides
+        @Singleton
+        fun provideMaintenanceApi(): BffMaintenanceApiService = BffRetrofitClient.maintenanceApi
     }
 }

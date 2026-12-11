@@ -34,8 +34,12 @@ data class RemoteParkingForm(
     val isActive: Boolean = original?.isActive ?: true
 ) {
     fun toDetails(): ParkingDetails {
-        val total = requireNotNull(totalSpaces.trim().toIntOrNull()) { "Capacidad total: ingresa un numero entero" }
-        val free = requireNotNull(freeSpaces.trim().toIntOrNull()) { "Plazas libres: ingresa un numero entero" }
+        val total = requireNotNull(
+            totalSpaces.trim().toIntOrNull()
+        ) { "Capacidad total: ingresa un numero entero" }
+        val free = requireNotNull(
+            freeSpaces.trim().toIntOrNull()
+        ) { "Plazas libres: ingresa un numero entero" }
         return ParkingDetails(name.trim(), address.trim(), commune.trim(), total, free, isActive)
     }
 }

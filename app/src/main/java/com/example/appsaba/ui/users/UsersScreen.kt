@@ -28,8 +28,10 @@ import com.example.appsaba.ui.components.RecordCard
 import com.example.appsaba.ui.components.ConfirmDelete
 
 @Composable
-internal fun UsersScreen(users: List<User>, parkings: List<Parking>, selectedParkingId: Long?,
-                          busy: Boolean, model: UsersViewModel) {
+internal fun UsersScreen(
+    users: List<User>, parkings: List<Parking>, selectedParkingId: Long?,
+    busy: Boolean, model: UsersViewModel
+) {
     var editing by remember { mutableStateOf<User?>(null) }
     var name by remember { mutableStateOf("") }
     var rut by remember { mutableStateOf("") }
@@ -37,18 +39,34 @@ internal fun UsersScreen(users: List<User>, parkings: List<Parking>, selectedPar
     var assignedParking by remember { mutableStateOf<Long?>(null) }
     var pendingDelete by remember { mutableStateOf<User?>(null) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         Text("4. Perfiles locales", style = MaterialTheme.typography.titleLarge)
         Text("Estos perfiles NO sirven para iniciar sesión: el login sigue siendo independiente.")
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nombre") },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = rut, onValueChange = { rut = it }, label = { Text("RUT opcional") },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = role, onValueChange = { role = it }, label = { Text("Rol") },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
-        Text("Asignación: ${parkings.find { it.id == assignedParking }?.name ?: "Sin estacionamiento"}",
-            style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(
+            value = name, onValueChange = { name = it }, label = { Text("Nombre") },
+            singleLine = true, modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = rut,
+            onValueChange = { rut = it },
+            label = { Text("RUT opcional") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = role, onValueChange = { role = it }, label = { Text("Rol") },
+            singleLine = true, modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            "Asignación: ${parkings.find { it.id == assignedParking }?.name ?: "Sin estacionamiento"}",
+            style = MaterialTheme.typography.bodySmall
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { assignedParking = selectedParkingId }) {
                 Text("Asignar seleccionado")
@@ -56,7 +74,9 @@ internal fun UsersScreen(users: List<User>, parkings: List<Parking>, selectedPar
             TextButton(onClick = { assignedParking = null }) { Text("Sin asignación") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = !busy, onClick = { model.saveUser(editing?.id, name, rut, role, assignedParking) }) {
+            Button(
+                enabled = !busy,
+                onClick = { model.saveUser(editing?.id, name, rut, role, assignedParking) }) {
                 Text(if (editing == null) "Agregar perfil" else "Guardar perfil")
             }
             TextButton(onClick = {
@@ -84,7 +104,8 @@ internal fun UsersScreen(users: List<User>, parkings: List<Parking>, selectedPar
         }
     }
     pendingDelete?.let { user ->
-        ConfirmDelete("el perfil '${user.name}'",
+        ConfirmDelete(
+            "el perfil '${user.name}'",
             onConfirm = { pendingDelete = null; model.deleteUser(user) },
             onCancel = { pendingDelete = null })
     }

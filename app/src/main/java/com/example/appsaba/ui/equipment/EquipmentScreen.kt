@@ -24,37 +24,69 @@ private val EquipmentBlue = Color(0xFF0B72B9)
 
 /** Mantencion local sigue disponible; el catalogo remoto se mantiene separado. */
 @Composable
-fun EquipmentMaintenancePanel(cognitoAccessToken: String?, canManageEquipment: Boolean,
-    onManageEquipment: () -> Unit) = EquipmentMaintenancePanel(cognitoAccessToken, canManageEquipment,
-    onManageEquipment, AppRole.UNASSIGNED)
+fun EquipmentMaintenancePanel(
+    cognitoAccessToken: String?, canManageEquipment: Boolean,
+    onManageEquipment: () -> Unit
+) = EquipmentMaintenancePanel(
+    cognitoAccessToken, canManageEquipment,
+    onManageEquipment, AppRole.UNASSIGNED
+)
 
 @Composable
-fun EquipmentMaintenancePanel(cognitoAccessToken: String?, canManageEquipment: Boolean,
-    onManageEquipment: () -> Unit, role: AppRole) {
+fun EquipmentMaintenancePanel(
+    cognitoAccessToken: String?, canManageEquipment: Boolean,
+    onManageEquipment: () -> Unit, role: AppRole
+) {
     val token = cognitoAccessToken?.takeIf { it.isNotBlank() }
     val canSchedule = role in setOf(AppRole.ADMIN, AppRole.PARKING_LEADER, AppRole.MAINTENANCE_TEAM)
-    var selectedPanel by remember(token, role) { mutableStateOf(if (token != null) MaintenancePanelTab.EQUIPMENT else MaintenancePanelTab.LOCAL) }
+    var selectedPanel by remember(
+        token,
+        role
+    ) { mutableStateOf(if (token != null) MaintenancePanelTab.EQUIPMENT else MaintenancePanelTab.LOCAL) }
     Column(Modifier.fillMaxSize()) {
         if (token != null) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = selectedPanel == MaintenancePanelTab.EQUIPMENT,
-                    onClick = { selectedPanel = MaintenancePanelTab.EQUIPMENT }, label = { Text("Equipos en nube") })
-                if (canSchedule) FilterChip(selected = selectedPanel == MaintenancePanelTab.SCHEDULED,
-                    onClick = { selectedPanel = MaintenancePanelTab.SCHEDULED }, label = { Text("Programados") })
-                FilterChip(selected = selectedPanel == MaintenancePanelTab.LOCAL,
-                    onClick = { selectedPanel = MaintenancePanelTab.LOCAL }, label = { Text("Datos locales") })
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = selectedPanel == MaintenancePanelTab.EQUIPMENT,
+                    onClick = { selectedPanel = MaintenancePanelTab.EQUIPMENT },
+                    label = { Text("Equipos en nube") })
+                if (canSchedule) FilterChip(
+                    selected = selectedPanel == MaintenancePanelTab.SCHEDULED,
+                    onClick = { selectedPanel = MaintenancePanelTab.SCHEDULED },
+                    label = { Text("Programados") })
+                FilterChip(
+                    selected = selectedPanel == MaintenancePanelTab.LOCAL,
+                    onClick = { selectedPanel = MaintenancePanelTab.LOCAL },
+                    label = { Text("Datos locales") })
             }
         }
         Box(Modifier.weight(1f)) {
             when {
-                selectedPanel == MaintenancePanelTab.EQUIPMENT && token != null -> EquipmentScreen(token, canManageEquipment)
-                selectedPanel == MaintenancePanelTab.SCHEDULED && token != null && canSchedule -> ScheduledMaintenanceScreen(token, role)
-                else -> MaintenanceScreen(canManageEquipment = canManageEquipment, onManageEquipment = onManageEquipment)
+                selectedPanel == MaintenancePanelTab.EQUIPMENT && token != null -> EquipmentScreen(
+                    token,
+                    canManageEquipment
+                )
+
+                selectedPanel == MaintenancePanelTab.SCHEDULED && token != null && canSchedule -> ScheduledMaintenanceScreen(
+                    token,
+                    role
+                )
+
+                else -> MaintenanceScreen(
+                    canManageEquipment = canManageEquipment,
+                    onManageEquipment = onManageEquipment
+                )
             }
         }
     }
 }
+
 private enum class MaintenancePanelTab { EQUIPMENT, SCHEDULED, LOCAL }
 
 @Composable
@@ -66,20 +98,40 @@ fun EquipmentScreen(token: String, canManage: Boolean) {
         onDispose { equipmentViewModel.clearSession() }
     }
     if (!equipmentViewModel.isCurrentSession(token, canManage)) return
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = EquipmentBlue)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = EquipmentBlue)
+        ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("CATALOGO REMOTO", color = Color(0xFFBFE3F8), fontWeight = FontWeight.Bold)
-                Text("Equipos y servicios", style = MaterialTheme.typography.headlineSmall, color = Color.White)
-                Text("${state.equipment.count { it.status == "operativo" }} de ${state.equipment.size} operativos (estado registrado)", color = Color.White)
+                Text(
+                    "Equipos y servicios",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Color.White
+                )
+                Text(
+                    "${state.equipment.count { it.status == "operativo" }} de ${state.equipment.size} operativos (estado registrado)",
+                    color = Color.White
+                )
             }
         }
-        OutlinedButton(onClick = equipmentViewModel::refresh, enabled = !state.busy) { Text("Actualizar desde BFF") }
+        OutlinedButton(
+            onClick = equipmentViewModel::refresh,
+            enabled = !state.busy
+        ) { Text("Actualizar desde BFF") }
         Text("Estacionamientos del servidor", fontWeight = FontWeight.SemiBold)
         state.parkings.forEach { parking ->
-            FilterChip(selected = parking.remoteId == state.selectedRemoteParkingId,
-                onClick = { equipmentViewModel.selectParking(parking.remoteId) }, enabled = !state.busy,
+            FilterChip(
+                selected = parking.remoteId == state.selectedRemoteParkingId,
+                onClick = { equipmentViewModel.selectParking(parking.remoteId) },
+                enabled = !state.busy,
                 label = { Text(parking.name + if (parking.isActive) "" else " (inactivo)") })
         }
         if (state.canCreate) Button(onClick = equipmentViewModel::beginCreate) { Text("Registrar equipo") }
@@ -87,26 +139,53 @@ fun EquipmentScreen(token: String, canManage: Boolean) {
         state.feedback?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         if (!state.busy && state.equipment.isEmpty()) Text("No hay equipos remotos para este estacionamiento.")
         state.equipment.forEach { equipment ->
-            EquipmentCard(equipment, state.canManage && !state.busy,
+            EquipmentCard(
+                equipment, state.canManage && !state.busy,
                 onEdit = { equipmentViewModel.beginEdit(equipment) },
                 onRetire = { equipmentViewModel.requestRetirement(equipment) })
         }
     }
     state.draft?.let { draft ->
-        EquipmentEditor(draft, state.busy, state.feedback, equipmentViewModel::changeDetails,
-            equipmentViewModel::save, equipmentViewModel::cancelDraft)
+        EquipmentEditor(
+            draft, state.busy, state.feedback, equipmentViewModel::changeDetails,
+            equipmentViewModel::save, equipmentViewModel::cancelDraft
+        )
     }
     state.pendingRetirement?.let { equipment ->
-        AlertDialog(onDismissRequest = equipmentViewModel::cancelRetirement,
+        AlertDialog(
+            onDismissRequest = equipmentViewModel::cancelRetirement,
             title = { Text("Retirar equipo") },
-            text = { Column { Text("¿Retirar ${equipment.name}? Se conservara su identidad historica."); state.feedback?.let { Text(it) } } },
-            confirmButton = { TextButton(onClick = equipmentViewModel::retire, enabled = !state.busy) { Text("Retirar") } },
-            dismissButton = { TextButton(onClick = equipmentViewModel::cancelRetirement, enabled = !state.busy) { Text("Cancelar") } })
+            text = {
+                Column {
+                    Text("¿Retirar ${equipment.name}? Se conservara su identidad historica."); state.feedback?.let {
+                    Text(
+                        it
+                    )
+                }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = equipmentViewModel::retire,
+                    enabled = !state.busy
+                ) { Text("Retirar") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = equipmentViewModel::cancelRetirement,
+                    enabled = !state.busy
+                ) { Text("Cancelar") }
+            })
     }
 }
 
 @Composable
-private fun EquipmentCard(equipment: RemoteEquipment, canManage: Boolean, onEdit: () -> Unit, onRetire: () -> Unit) {
+private fun EquipmentCard(
+    equipment: RemoteEquipment,
+    canManage: Boolean,
+    onEdit: () -> Unit,
+    onRetire: () -> Unit
+) {
     val statusColor = when (equipment.status) {
         "operativo" -> Color(0xFF1E7B4F)
         "degradado" -> Color(0xFFB88A13)
@@ -129,29 +208,69 @@ private fun EquipmentCard(equipment: RemoteEquipment, canManage: Boolean, onEdit
 }
 
 @Composable
-private fun EquipmentEditor(draft: EquipmentDraft, busy: Boolean, feedback: String?,
-    onChange: (EquipmentDetails) -> Unit, onSave: () -> Unit, onCancel: () -> Unit) {
+private fun EquipmentEditor(
+    draft: EquipmentDraft, busy: Boolean, feedback: String?,
+    onChange: (EquipmentDetails) -> Unit, onSave: () -> Unit, onCancel: () -> Unit
+) {
     val details = draft.details
-    AlertDialog(onDismissRequest = onCancel, title = { Text(if (draft.original == null) "Registrar equipo" else "Editar equipo") },
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(if (draft.original == null) "Registrar equipo" else "Editar equipo") },
         text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = details.name, onValueChange = { onChange(details.copy(name = it)) },
-                    label = { Text("Nombre") }, enabled = !busy, singleLine = true)
-                OutlinedTextField(value = details.type, onValueChange = { onChange(details.copy(type = it)) },
-                    label = { Text("Tipo") }, enabled = !busy, singleLine = true)
-                OutlinedTextField(value = details.detail, onValueChange = { onChange(details.copy(detail = it)) },
-                    label = { Text("Detalle") }, enabled = !busy)
+            Column(
+                Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = details.name,
+                    onValueChange = { onChange(details.copy(name = it)) },
+                    label = { Text("Nombre") },
+                    enabled = !busy,
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = details.type,
+                    onValueChange = { onChange(details.copy(type = it)) },
+                    label = { Text("Tipo") },
+                    enabled = !busy,
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = details.detail,
+                    onValueChange = { onChange(details.copy(detail = it)) },
+                    label = { Text("Detalle") },
+                    enabled = !busy
+                )
                 listOf("operativo", "degradado", "fuera-servicio").forEach { status ->
-                    FilterChip(selected = details.status == status, enabled = !busy,
-                        onClick = { onChange(details.copy(status = status, problem = if (status == "operativo") "" else details.problem)) },
+                    FilterChip(
+                        selected = details.status == status, enabled = !busy,
+                        onClick = {
+                            onChange(
+                                details.copy(
+                                    status = status,
+                                    problem = if (status == "operativo") "" else details.problem
+                                )
+                            )
+                        },
                         label = { Text(status) })
                 }
-                if (details.status != "operativo") OutlinedTextField(value = details.problem,
-                    onValueChange = { onChange(details.copy(problem = it)) }, label = { Text("Problema") }, enabled = !busy)
+                if (details.status != "operativo") OutlinedTextField(
+                    value = details.problem,
+                    onValueChange = { onChange(details.copy(problem = it)) },
+                    label = { Text("Problema") },
+                    enabled = !busy
+                )
                 details.validationError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 feedback?.let { Text(it) }
             }
-        }, confirmButton = { TextButton(onClick = onSave, enabled = !busy && draft.isValid) { Text("Guardar en BFF") } },
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onSave,
+                enabled = !busy && draft.isValid
+            ) { Text("Guardar en BFF") }
+        },
         dismissButton = { TextButton(onClick = onCancel, enabled = !busy) { Text("Cancelar") } })
 }

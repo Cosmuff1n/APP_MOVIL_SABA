@@ -12,7 +12,12 @@ interface ServiceLocalDataSource {
     suspend fun insert(service: ServiceEntity): Long
     suspend fun update(service: ServiceEntity): Int
     suspend fun delete(service: ServiceEntity): Int
-    suspend fun updateStatus(serviceId: Long, status: String, problem: String?, updatedAt: Long): Int
+    suspend fun updateStatus(
+        serviceId: Long,
+        status: String,
+        problem: String?,
+        updatedAt: Long
+    ): Int
 }
 
 class ServiceLocalDataSourceImpl @Inject constructor(
@@ -24,5 +29,10 @@ class ServiceLocalDataSourceImpl @Inject constructor(
     override suspend fun insert(service: ServiceEntity) = dao.insert(service)
     override suspend fun update(service: ServiceEntity) = dao.update(service)
     override suspend fun delete(service: ServiceEntity) = dao.delete(service)
-    override suspend fun updateStatus(serviceId: Long, status: String, problem: String?, updatedAt: Long) = dao.updateStatus(serviceId, status, problem, updatedAt)
+    override suspend fun updateStatus(
+        serviceId: Long,
+        status: String,
+        problem: String?,
+        updatedAt: Long
+    ) = dao.updateStatus(serviceId, status, problem, updatedAt)
 }

@@ -21,9 +21,15 @@ class IncidentRepositoryImpl @Inject constructor(
     private val services: ServiceRepository,
     private val remote: IncidentRemoteDataSource
 ) : IncidentRepository {
-    override fun observeByParking(parkingId: Long) = source.observeByParking(parkingId).map { it.map(IncidentEntity::toDomain) }
-    override fun observeActiveByParking(parkingId: Long) = source.observeActiveByParking(parkingId).map { it.map(IncidentEntity::toDomain) }
-    override fun observeByService(serviceId: Long) = source.observeByService(serviceId).map { it.map(IncidentEntity::toDomain) }
+    override fun observeByParking(parkingId: Long) =
+        source.observeByParking(parkingId).map { it.map(IncidentEntity::toDomain) }
+
+    override fun observeActiveByParking(parkingId: Long) =
+        source.observeActiveByParking(parkingId).map { it.map(IncidentEntity::toDomain) }
+
+    override fun observeByService(serviceId: Long) =
+        source.observeByService(serviceId).map { it.map(IncidentEntity::toDomain) }
+
     override fun observeActiveCount(parkingId: Long) = source.observeActiveCount(parkingId)
     override suspend fun getById(incidentId: Long) = source.getById(incidentId)?.toDomain()
     override suspend fun insert(incident: Incident): Long {
@@ -31,21 +37,26 @@ class IncidentRepositoryImpl @Inject constructor(
         validateService(incident)
         return source.insert(incident.toEntity())
     }
+
     override suspend fun update(incident: Incident): Int {
         require(incident.remoteId == null) { "No edites incidencias remotas mediante Room" }
         validateService(incident)
         return source.update(incident.toEntity())
     }
+
     override suspend fun delete(incident: Incident): Int {
         require(incident.remoteId == null) { "Borrado remoto no soportado" }
         return source.delete(incident.toEntity())
     }
+
     override suspend fun listRemote(token: String): List<Incident> =
         remote.list(token).map { it.toDomain() }
 
-    override suspend fun createRemote(token: String, parkingId: Long, serviceId: Long,
-                                      reporterName: String, failureType: String,
-                                      description: String, status: String): Incident {
+    override suspend fun createRemote(
+        token: String, parkingId: Long, serviceId: Long,
+        reporterName: String, failureType: String,
+        description: String, status: String
+    ): Incident {
         // parkingId es el ID positivo REMOTO que asigna Spring, nunca Parking.id de SQLite.
         require(parkingId > 0 && serviceId > 0) { "Usa IDs remotos positivos para parking y service" }
         require(failureType.isNotBlank() && description.isNotBlank()) { "Falla y descripción obligatorias" }
@@ -61,9 +72,15 @@ class IncidentRepositoryImpl @Inject constructor(
 
     override suspend fun createRemoteReport(token: String, report: RemoteIncidentReport): Incident {
         require(report.isValid) { "Reporte remoto invalido" }
-        val request = BffIncidentDto(ticketCode = report.ticketCode, parkingId = report.parkingId,
-            serviceId = report.serviceId, reporterName = report.reporterName.trim(),
-            failureType = report.failureType.trim(), description = report.description.trim(), status = report.status)
+        val request = BffIncidentDto(
+            ticketCode = report.ticketCode,
+            parkingId = report.parkingId,
+            serviceId = report.serviceId,
+            reporterName = report.reporterName.trim(),
+            failureType = report.failureType.trim(),
+            description = report.description.trim(),
+            status = report.status
+        )
         // El servidor ya garantiza ticketCode unico. No repetir POST automaticamente.
         // Si se perdio la respuesta o se reintenta el mismo codigo, comprobar por GET.
         val saved = try {
@@ -75,12 +92,14 @@ class IncidentRepositoryImpl @Inject constructor(
             remote.list(token).map { it.toDomain() }.firstOrNull(report::matches) ?: throw error
         }
         require(saved.remoteId?.let { it > 0 } == true && saved.ticketCode == report.ticketCode &&
-            saved.parkingId == report.parkingId && saved.serviceId == report.serviceId) { "Identidad remota inesperada" }
+                saved.parkingId == report.parkingId && saved.serviceId == report.serviceId) { "Identidad remota inesperada" }
         return saved
     }
 
-    override suspend fun editRemote(token: String, incident: Incident, failureType: String,
-                                    description: String, status: String): Incident {
+    override suspend fun editRemote(
+        token: String, incident: Incident, failureType: String,
+        description: String, status: String
+    ): Incident {
         val remoteId = requireNotNull(incident.remoteId) { "No es una incidencia remota" }
         require(remoteId > 0 && !incident.isResolved) { "Solo se editan incidencias remotas abiertas" }
         require(failureType.isNotBlank() && failureType.trim().length <= 120) { "Tipo de falla inválido" }
@@ -93,8 +112,10 @@ class IncidentRepositoryImpl @Inject constructor(
         return remote.update(token, remoteId, request).toDomain()
     }
 
-    override suspend fun resolveRemote(token: String, incident: Incident,
-                                       resolvedByName: String, resolutionDescription: String): Incident {
+    override suspend fun resolveRemote(
+        token: String, incident: Incident,
+        resolvedByName: String, resolutionDescription: String
+    ): Incident {
         require(!incident.isResolved) { "La incidencia ya está resuelta" }
         require(resolvedByName.isNotBlank() && resolutionDescription.isNotBlank()) { "Completa la resolución" }
         // PUT del backend exige failureType, description, status e isResolved.
@@ -106,7 +127,11 @@ class IncidentRepositoryImpl @Inject constructor(
             resolvedByName = resolvedByName.trim(),
             resolutionDescription = resolutionDescription.trim()
         )
-        return remote.update(token, requireNotNull(incident.remoteId) { "No es una incidencia remota" }, request).toDomain()
+        return remote.update(
+            token,
+            requireNotNull(incident.remoteId) { "No es una incidencia remota" },
+            request
+        ).toDomain()
     }
 
     private suspend fun validateService(incident: Incident) {

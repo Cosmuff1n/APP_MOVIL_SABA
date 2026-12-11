@@ -13,7 +13,10 @@ abstract class CommonViewModel : ViewModel() {
     private val _status = MutableStateFlow(CommonUiState())
     protected val status: StateFlow<CommonUiState> = _status.asStateFlow()
 
-    fun feedbackShown() { _status.value = _status.value.copy(feedback = null) }
+    fun feedbackShown() {
+        _status.value = _status.value.copy(feedback = null)
+    }
+
     protected fun reject(message: String) {
         _status.value = _status.value.copy(feedback = message)
     }

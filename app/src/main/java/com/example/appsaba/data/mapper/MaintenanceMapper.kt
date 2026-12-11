@@ -12,14 +12,22 @@ fun MaintenanceDto.toRemoteMaintenance(expectedParkingId: Long): RemoteMaintenan
     require(intervalDays != null && intervalDays in 0..365 && revision != null && revision >= 0)
     require(updatedAt != null && updatedAt >= 0 && equipmentRetired != null)
     require(previousId == null || (previousId > 0 && previousId != id))
-    return RemoteMaintenance(id, expectedParkingId, serviceId, equipmentName, title, notes,
+    return RemoteMaintenance(
+        id, expectedParkingId, serviceId, equipmentName, title, notes,
         scheduledDate, intervalDays, MaintenanceStatus.valueOf(requireNotNull(status)), revision,
-        updatedAt, previousId, equipmentRetired)
+        updatedAt, previousId, equipmentRetired
+    )
 }
-fun MaintenanceDetails.toMaintenanceRequest(clientKey: String? = null, revision: Long? = null): MaintenanceRequestDto {
+
+fun MaintenanceDetails.toMaintenanceRequest(
+    clientKey: String? = null,
+    revision: Long? = null
+): MaintenanceRequestDto {
     require(validationError == null)
     require((clientKey != null) != (revision != null))
     require(revision == null || revision >= 0)
-    return MaintenanceRequestDto(requireNotNull(remoteEquipmentId), title.trim(), notes.trim(),
-        scheduledDate, intervalDays.toInt(), clientKey, revision)
+    return MaintenanceRequestDto(
+        requireNotNull(remoteEquipmentId), title.trim(), notes.trim(),
+        scheduledDate, intervalDays.toInt(), clientKey, revision
+    )
 }

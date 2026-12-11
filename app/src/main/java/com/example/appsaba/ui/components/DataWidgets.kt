@@ -20,15 +20,25 @@ import com.example.appsaba.domain.model.Parking
 
 @Composable
 internal fun ParkingSelector(parkings: List<Parking>, selectedId: Long?, onSelect: (Long) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text("Estacionamiento activo para consultar datos", style = MaterialTheme.typography.labelMedium)
+    Column(Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(
+            "Estacionamiento activo para consultar datos",
+            style = MaterialTheme.typography.labelMedium
+        )
         if (parkings.isEmpty()) {
             Text("Primero crea un estacionamiento en la primera pestaña.")
         } else {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 parkings.forEach { parking ->
-                    FilterChip(selected = parking.id == selectedId, onClick = { onSelect(parking.id) },
+                    FilterChip(
+                        selected = parking.id == selectedId, onClick = { onSelect(parking.id) },
                         label = { Text(parking.name) })
                 }
             }
@@ -38,7 +48,9 @@ internal fun ParkingSelector(parkings: List<Parking>, selectedId: Long?, onSelec
 
 @Composable
 internal fun RecordCard(title: String, content: @Composable () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+    Card(modifier = Modifier
+        .fillMaxWidth()
+        .padding(vertical = 5.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             content()

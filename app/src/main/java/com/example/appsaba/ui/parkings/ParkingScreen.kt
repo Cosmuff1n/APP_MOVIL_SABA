@@ -41,23 +41,50 @@ internal fun ParkingScreen(parkings: List<Parking>, busy: Boolean, model: Parkin
     fun reset() {
         editing = null; name = ""; address = ""; commune = ""; total = "0"; free = "0"
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         Text("1. Estacionamientos", style = MaterialTheme.typography.titleLarge)
         Text("Crea primero un estacionamiento. Después podrás asignarle equipos e incidencias.")
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nombre") },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Dirección") },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = commune, onValueChange = { commune = it }, label = { Text("Comuna") },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+            value = name, onValueChange = { name = it }, label = { Text("Nombre") },
+            singleLine = true, modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = address,
+            onValueChange = { address = it },
+            label = { Text("Dirección") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = commune,
+            onValueChange = { commune = it },
+            label = { Text("Comuna") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(value = total, onValueChange = { total = it },
-                label = { Text("Plazas totales") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true, modifier = Modifier.weight(1f))
-            OutlinedTextField(value = free, onValueChange = { free = it },
-                label = { Text("Plazas libres") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(
+                value = total,
+                onValueChange = { total = it },
+                label = { Text("Plazas totales") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = free,
+                onValueChange = { free = it },
+                label = { Text("Plazas libres") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = !busy, onClick = {
@@ -81,12 +108,15 @@ internal fun ParkingScreen(parkings: List<Parking>, busy: Boolean, model: Parkin
                         Text(if (parking.isActive) "Desactivar" else "Activar")
                     }
                 }
-                TextButton(enabled = !busy, onClick = { pendingDelete = parking }) { Text("Eliminar") }
+                TextButton(
+                    enabled = !busy,
+                    onClick = { pendingDelete = parking }) { Text("Eliminar") }
             }
         }
     }
     pendingDelete?.let { parking ->
-        ConfirmDelete("el estacionamiento '${parking.name}'",
+        ConfirmDelete(
+            "el estacionamiento '${parking.name}'",
             onConfirm = { pendingDelete = null; model.deleteParking(parking) },
             onCancel = { pendingDelete = null })
     }

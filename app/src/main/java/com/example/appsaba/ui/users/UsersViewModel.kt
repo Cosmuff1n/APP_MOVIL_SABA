@@ -12,9 +12,10 @@ import kotlinx.coroutines.flow.*
 class UsersViewModel @Inject constructor(
     private val repository: UserRepository
 ) : CommonViewModel() {
-    val uiState: StateFlow<UsersUiState> = combine(repository.observeAll(), status) { list, action ->
-        UsersUiState(list, action.busy, action.feedback)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UsersUiState())
+    val uiState: StateFlow<UsersUiState> =
+        combine(repository.observeAll(), status) { list, action ->
+            UsersUiState(list, action.busy, action.feedback)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UsersUiState())
 
     fun saveUser(id: Long?, name: String, rut: String, role: String, parkingId: Long?) {
         if (name.isBlank() || role.isBlank()) {
@@ -22,17 +23,27 @@ class UsersViewModel @Inject constructor(
             return
         }
         execute("Perfil local guardado en SQLite") {
-            if (id == null) repository.insert(User(name = name.trim(), rut = rut.trim().ifBlank { null },
-                role = role.trim(), assignedParkingId = parkingId))
+            if (id == null) repository.insert(
+                User(
+                    name = name.trim(), rut = rut.trim().ifBlank { null },
+                    role = role.trim(), assignedParkingId = parkingId
+                )
+            )
             else {
                 val previous = requireNotNull(repository.getById(id)) { "Perfil no encontrado" }
-                repository.update(previous.copy(name = name.trim(), rut = rut.trim().ifBlank { null },
-                    role = role.trim(), assignedParkingId = parkingId))
+                repository.update(
+                    previous.copy(
+                        name = name.trim(), rut = rut.trim().ifBlank { null },
+                        role = role.trim(), assignedParkingId = parkingId
+                    )
+                )
             }
         }
     }
+
     fun toggleUser(user: User) = execute("Perfil local actualizado") {
         repository.update(user.copy(isActive = !user.isActive))
     }
+
     fun deleteUser(user: User) = execute("Perfil local eliminado") { repository.delete(user) }
 }

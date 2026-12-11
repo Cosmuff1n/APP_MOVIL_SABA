@@ -17,10 +17,12 @@ import dagger.hilt.components.SingletonComponent
 @Module
 @InstallIn(SingletonComponent::class)
 object AuthModule {
-    @Provides @Singleton
+    @Provides
+    @Singleton
     fun provideCognitoAuthManager(@ApplicationContext context: Context): CognitoAuthManager =
         CognitoAuthManager(context, cognitoConfigFromBuild())
 
-    @Provides fun provideAuthApi(): AuthApiService =
+    @Provides
+    fun provideAuthApi(): AuthApiService =
         if (BuildConfig.DEBUG) FakeAuthApiService() else RetrofitClient.authApi
 }

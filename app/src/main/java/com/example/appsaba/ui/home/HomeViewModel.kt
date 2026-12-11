@@ -44,7 +44,8 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             parkings.observeActive().collect { list ->
                 val current = _uiState.value.selectedParkingId
-                val chosen = current?.takeIf { id -> list.any { it.id == id } } ?: list.firstOrNull()?.id
+                val chosen =
+                    current?.takeIf { id -> list.any { it.id == id } } ?: list.firstOrNull()?.id
                 selectedParkingId.value = chosen
                 _uiState.update { it.copy(parkings = list, selectedParkingId = chosen) }
             }
@@ -71,11 +72,21 @@ class HomeViewModel @Inject constructor(
     fun setRemoteToken(token: String?) {
         if (token == activeRemoteToken) return
         activeRemoteToken = token
-        _uiState.update { it.copy(remoteParkingForm = null, remoteParkingFormError = null, pendingRemoteDelete = null) }
+        _uiState.update {
+            it.copy(
+                remoteParkingForm = null,
+                remoteParkingFormError = null,
+                pendingRemoteDelete = null
+            )
+        }
         if (!token.isNullOrBlank()) remoteAction(token) { parkings.refreshRemote(it) }
     }
 
-    private fun remoteAction(token: String?, onSuccess: () -> Unit = {}, operation: suspend (String) -> Unit) {
+    private fun remoteAction(
+        token: String?,
+        onSuccess: () -> Unit = {},
+        operation: suspend (String) -> Unit
+    ) {
         if (token.isNullOrBlank() || _uiState.value.remoteBusy) return
         _uiState.update { it.copy(remoteBusy = true, remoteFeedback = "Conectando con BFF...") }
         viewModelScope.launch {
@@ -85,7 +96,8 @@ class HomeViewModel @Inject constructor(
                     _uiState.update { it.copy(remoteFeedback = "Sincronizacion correcta con BFF") }
                     onSuccess()
                 }
-            } catch (cancelled: CancellationException) { throw cancelled
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: HttpException) {
                 val msg = when (error.code()) {
                     401 -> "Autenticacion rechazada (HTTP 401). Comprueba Cognito en el BFF y los microservicios."
@@ -105,25 +117,37 @@ class HomeViewModel @Inject constructor(
     }
 
     fun refreshRemote() = remoteAction(activeRemoteToken) { parkings.refreshRemote(it) }
-    fun createRemote(name: String) = remoteAction(activeRemoteToken) { parkings.createRemote(it, name) }
+    fun createRemote(name: String) =
+        remoteAction(activeRemoteToken) { parkings.createRemote(it, name) }
+
     fun renameRemote(parking: com.example.appsaba.domain.model.Parking, name: String) =
         remoteAction(activeRemoteToken) { parkings.renameRemote(it, parking, name) }
+
     fun toggleRemote(parking: com.example.appsaba.domain.model.Parking) =
         remoteAction(activeRemoteToken) { parkings.toggleRemote(it, parking) }
+
     fun deleteRemote(parking: com.example.appsaba.domain.model.Parking) =
         remoteAction(activeRemoteToken) { parkings.deleteRemote(it, parking) }
 
     fun openRemoteParkingForm(parking: Parking? = null) {
         if (activeRemoteToken.isNullOrBlank() || _uiState.value.remoteBusy) return
         if (parking != null && (parking.remoteId == null || parking.revision == null)) return
-        _uiState.update { it.copy(remoteParkingForm = RemoteParkingForm(parking), remoteParkingFormError = null) }
+        _uiState.update {
+            it.copy(
+                remoteParkingForm = RemoteParkingForm(parking),
+                remoteParkingFormError = null
+            )
+        }
     }
 
     fun changeRemoteParkingForm(change: (RemoteParkingForm) -> RemoteParkingForm) {
         if (_uiState.value.remoteBusy) return
         _uiState.update { state ->
             val form = state.remoteParkingForm ?: return@update state
-            state.copy(remoteParkingForm = change(form).copy(original = form.original), remoteParkingFormError = null)
+            state.copy(
+                remoteParkingForm = change(form).copy(original = form.original),
+                remoteParkingFormError = null
+            )
         }
     }
 
@@ -145,15 +169,17 @@ class HomeViewModel @Inject constructor(
         var cacheUpdated = false
         _uiState.update { it.copy(remoteParkingFormError = null) }
         remoteAction(activeRemoteToken, onSuccess = {
-            _uiState.update { it.copy(
-                remoteParkingForm = null,
-                remoteParkingFormError = null,
-                remoteFeedback = if (cacheUpdated) "Sincronizacion correcta con BFF"
+            _uiState.update {
+                it.copy(
+                    remoteParkingForm = null,
+                    remoteParkingFormError = null,
+                    remoteFeedback = if (cacheUpdated) "Sincronizacion correcta con BFF"
                     else "Guardado en BFF. Cache no actualizada: actualiza la lista antes de repetir."
-            ) }
+                )
+            }
         }) { token ->
             cacheUpdated = if (form.original == null) parkings.createRemoteDetails(token, details)
-                else parkings.updateRemoteDetails(token, form.original, details)
+            else parkings.updateRemoteDetails(token, form.original, details)
         }
     }
 

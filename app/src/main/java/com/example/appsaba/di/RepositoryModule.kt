@@ -14,28 +14,40 @@ import dagger.hilt.components.SingletonComponent
 abstract class RepositoryModule {
     @Binds
     abstract fun bindParkingLocalDataSource(impl: ParkingLocalDataSourceImpl): ParkingLocalDataSource
+
     @Binds
     abstract fun bindServiceLocalDataSource(impl: ServiceLocalDataSourceImpl): ServiceLocalDataSource
+
     @Binds
     abstract fun bindIncidentLocalDataSource(impl: IncidentLocalDataSourceImpl): IncidentLocalDataSource
+
     @Binds
     abstract fun bindUserLocalDataSource(impl: UserLocalDataSourceImpl): UserLocalDataSource
+
     @Binds
     abstract fun bindParkingRemoteDataSource(impl: ParkingRemoteDataSourceImpl): ParkingRemoteDataSource
+
     @Binds
     abstract fun bindIncidentRemoteDataSource(impl: IncidentRemoteDataSourceImpl): IncidentRemoteDataSource
+
     @Binds
     abstract fun bindParkingRepository(impl: ParkingRepositoryImpl): ParkingRepository
+
     @Binds
     abstract fun bindServiceRepository(impl: ServiceRepositoryImpl): ServiceRepository
+
     @Binds
     abstract fun bindIncidentRepository(impl: IncidentRepositoryImpl): IncidentRepository
+
     @Binds
     abstract fun bindUserRepository(impl: UserRepositoryImpl): UserRepository
+
     @Binds
     abstract fun bindLoginRepository(impl: LoginRepositoryImpl): LoginRepository
+
     @Binds
     abstract fun bindEquipmentRemoteDataSource(impl: EquipmentRemoteDataSourceImpl): EquipmentRemoteDataSource
+
     @Binds
     abstract fun bindEquipmentRepository(impl: EquipmentRepositoryImpl): EquipmentRepository
 }

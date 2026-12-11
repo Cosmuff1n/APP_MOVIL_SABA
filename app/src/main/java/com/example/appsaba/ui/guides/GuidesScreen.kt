@@ -88,7 +88,7 @@ private fun GuidesContent(state: GuidesUiState, onToggle: (String) -> Unit) {
 
         Text(
             "Guías de demostración: validar los procedimientos con el personal técnico " +
-                "antes de utilizarlos sobre equipos reales.",
+                    "antes de utilizarlos sobre equipos reales.",
             fontSize = 12.sp,
             color = Color.DarkGray
         )

@@ -90,9 +90,13 @@ fun SabaDataScreen(
     }
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Column(modifier = Modifier
+            .fillMaxSize()
+            .padding(padding)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -103,7 +107,9 @@ fun SabaDataScreen(
             // Room conserva sus registros: cerrar sesión solo limpia la autenticación.
             if (onLogout != null) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onLogout) { Text("Cerrar sesión") }
@@ -116,7 +122,8 @@ fun SabaDataScreen(
             )
             ScrollableTabRow(selectedTabIndex = tab) {
                 sections.forEachIndexed { index, title ->
-                    Tab(selected = tab == index, onClick = { tab = index },
+                    Tab(
+                        selected = tab == index, onClick = { tab = index },
                         text = { Text(title) })
                 }
             }
@@ -125,8 +132,21 @@ fun SabaDataScreen(
             }
             when (tab) {
                 0 -> ParkingScreen(parkings, busy, parkingVm)
-                1 -> EquipmentEditorScreen(maintenanceState.services, selectedId, busy, maintenanceVm)
-                2 -> IncidentsAdminScreen(incidentsState.incidents, incidentsState.services, selectedId, busy, incidentsVm)
+                1 -> EquipmentEditorScreen(
+                    maintenanceState.services,
+                    selectedId,
+                    busy,
+                    maintenanceVm
+                )
+
+                2 -> IncidentsAdminScreen(
+                    incidentsState.incidents,
+                    incidentsState.services,
+                    selectedId,
+                    busy,
+                    incidentsVm
+                )
+
                 3 -> UsersScreen(usersState.users, parkings, selectedId, busy, usersVm)
             }
         }

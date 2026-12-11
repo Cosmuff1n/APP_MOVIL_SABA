@@ -14,11 +14,15 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
-    @Provides @Singleton
+    @Provides
+    @Singleton
     fun provideEc2ParkingApi(): Ec2ParkingApiService = Ec2RetrofitClient.api
 
-    @Provides @Singleton
+    @Provides
+    @Singleton
     fun provideBffIncidentApi(): BffIncidentApiService = BffRetrofitClient.incidentApi
-    @Provides @Singleton
+
+    @Provides
+    @Singleton
     fun provideBffEquipmentApi(): BffEquipmentApiService = BffRetrofitClient.equipmentApi
 }

@@ -12,12 +12,14 @@ interface ParkingLocalDataSource {
     fun observeRemote(): Flow<List<ParkingEntity>>
     suspend fun upsertRemote(parking: ParkingEntity)
     suspend fun deleteCachedRemote(remoteId: Long)
+
     /** Se invoca solo tras recibir y validar una lista completa del servidor. */
     suspend fun hideMissingRemote(remoteIds: Set<Long>) {
         // Implementacion compatible con fuentes locales alternativas.
         observeRemote().first().mapNotNull { it.remoteId }
             .filterNot { it in remoteIds }.forEach { deleteCachedRemote(it) }
     }
+
     suspend fun getById(parkingId: Long): ParkingEntity?
     suspend fun insert(parking: ParkingEntity): Long
     suspend fun update(parking: ParkingEntity): Int
@@ -33,8 +35,10 @@ class ParkingLocalDataSourceImpl @Inject constructor(
     override suspend fun upsertRemote(parking: ParkingEntity) = dao.upsertRemote(parking)
     override suspend fun deleteCachedRemote(remoteId: Long) = dao.deleteCachedRemote(remoteId)
     override suspend fun hideMissingRemote(remoteIds: Set<Long>) {
-        dao.visibleRemoteIds().filterNotNull().filterNot { it in remoteIds }.forEach { dao.deleteCachedRemote(it) }
+        dao.visibleRemoteIds().filterNotNull().filterNot { it in remoteIds }
+            .forEach { dao.deleteCachedRemote(it) }
     }
+
     override suspend fun getById(parkingId: Long) = dao.getById(parkingId)
     override suspend fun insert(parking: ParkingEntity) = dao.insert(parking)
     override suspend fun update(parking: ParkingEntity) = dao.update(parking)

@@ -9,10 +9,12 @@ fun ParkingEntity.toDomain(): Parking = Parking(
     id, name, address, commune, totalSpaces, freeSpaces, isActive,
     remoteId, revision, remoteUpdatedAt, lastSyncedAt
 )
+
 fun Parking.toEntity(): ParkingEntity = ParkingEntity(
     id, name, address, commune, totalSpaces, freeSpaces, isActive,
     remoteId, revision, remoteUpdatedAt, lastSyncedAt
 )
+
 fun Ec2ParkingDto.toCachedEntity(now: Long): ParkingEntity {
     require(id >= 0 && id < Long.MAX_VALUE) { "Identificador remoto invalido: $id" }
     return ParkingEntity(

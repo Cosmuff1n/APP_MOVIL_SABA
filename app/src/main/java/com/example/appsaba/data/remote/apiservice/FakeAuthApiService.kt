@@ -27,7 +27,8 @@ class FakeAuthApiService : AuthApiService {
         // Token local con formato header.payload.signature para probar la guía 02.
         // IMPORTANTE: no está firmado ni es una credencial de autenticación real.
         val header = """{"alg":"none","typ":"JWT","mock":true}"""
-        val payload = """{"rut":"$DEMO_RUT","roles":["operador"],"iss":"saba-mock-debug","sub":"demo-1","iat":$now,"exp":${now + 3600}}"""
+        val payload =
+            """{"rut":"$DEMO_RUT","roles":["operador"],"iss":"saba-mock-debug","sub":"demo-1","iat":$now,"exp":${now + 3600}}"""
         val simulatedToken = "${encode(header)}.${encode(payload)}.MOCK_NOT_SIGNED"
 
         return LoginResponse(

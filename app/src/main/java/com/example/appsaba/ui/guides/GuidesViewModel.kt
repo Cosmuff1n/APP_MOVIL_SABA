@@ -13,7 +13,9 @@ class GuidesViewModel @Inject constructor() : ViewModel() {
     val uiState = _uiState.asStateFlow()
 
     fun toggle(title: String) = _uiState.update { current ->
-        current.copy(expandedGuides = if (title in current.expandedGuides)
-            current.expandedGuides - title else current.expandedGuides + title)
+        current.copy(
+            expandedGuides = if (title in current.expandedGuides)
+                current.expandedGuides - title else current.expandedGuides + title
+        )
     }
 }
