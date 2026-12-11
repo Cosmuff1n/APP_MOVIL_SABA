@@ -9,10 +9,18 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 
-/** Convierte exclusivamente grupos funcionales reconocidos de un access token validado. */
+/**
+ * Convierte exclusivamente grupos funcionales reconocidos de un access token
+ * validado.
+ */
 public final class CognitoRoleConverter implements Converter<Jwt, Collection<GrantedAuthority>> {
+
     private static final Set<String> ROLES = Set.of(
-            "CUSTOMER", "PARKING_LEADER", "MAINTENANCE_TEAM", "ADMIN");
+            
+            "CUSTOMER", 
+            "PARKING_LEADER", 
+            "MAINTENANCE_TEAM", 
+            "ADMIN");
 
     @Override
     public Collection<GrantedAuthority> convert(Jwt jwt) {

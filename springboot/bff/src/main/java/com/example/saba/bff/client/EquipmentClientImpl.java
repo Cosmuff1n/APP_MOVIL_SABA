@@ -13,6 +13,7 @@ import org.springframework.web.client.RestClient;
 
 @Component
 public class EquipmentClientImpl implements EquipmentClient {
+
     private final RestClient client;
     private static final String COLLECTION = "/api/parking/{parkingId}/services";
     private static final String ITEM = COLLECTION + "/{serviceId}";
@@ -25,7 +26,9 @@ public class EquipmentClientImpl implements EquipmentClient {
         this.client = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
     }
 
-    EquipmentClientImpl(RestClient client) { this.client = client; }
+    EquipmentClientImpl(RestClient client) {
+        this.client = client;
+    }
 
     /**
      * Conserva estado, cuerpo y metadatos necesarios, sin reenviar encabezados

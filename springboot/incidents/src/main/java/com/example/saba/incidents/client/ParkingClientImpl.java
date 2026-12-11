@@ -59,6 +59,7 @@ public class ParkingClientImpl implements ParkingClient {
             throw new DependencyUnavailableException("No se pudo validar el estacionamiento remoto");
         }
     }
+
     @Override
     public void assertServiceExists(long remoteParkingId, long remoteServiceId, String authorizationHeader) {
         if (remoteParkingId <= 0 || remoteServiceId <= 0 || authorizationHeader == null

@@ -32,8 +32,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/incidents/*")
                         .hasAnyRole("ADMIN", "PARKING_LEADER", "MAINTENANCE_TEAM")
                         .anyRequest().denyAll())
-                .oauth2ResourceServer(resource -> resource.jwt(jwt ->
-                        jwt.jwtAuthenticationConverter(cognitoAuthenticationConverter())))
+                .oauth2ResourceServer(resource -> resource.jwt(jwt
+                        -> jwt.jwtAuthenticationConverter(cognitoAuthenticationConverter())))
                 .build();
     }
 

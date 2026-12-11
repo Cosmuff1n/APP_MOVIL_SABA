@@ -36,8 +36,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/parking/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/parking/*").hasRole("ADMIN")
                         .anyRequest().denyAll())
-                .oauth2ResourceServer(resource -> resource.jwt(jwt ->
-                        jwt.jwtAuthenticationConverter(cognitoAuthenticationConverter())))
+                .oauth2ResourceServer(resource -> resource.jwt(jwt
+                        -> jwt.jwtAuthenticationConverter(cognitoAuthenticationConverter())))
                 .build();
     }
 

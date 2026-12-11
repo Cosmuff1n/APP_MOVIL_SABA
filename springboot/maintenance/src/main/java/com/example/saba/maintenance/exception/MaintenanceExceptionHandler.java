@@ -10,12 +10,17 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class MaintenanceExceptionHandler {
-    public record ApiError(String message) { }
+
+    public record ApiError(String message) {
+
+    }
+
     @ExceptionHandler({OptimisticLockingFailureException.class, DataIntegrityViolationException.class})
     public ResponseEntity<ApiError> conflict(Exception exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ApiError("Registro modificado o clave duplicada; actualice la lista antes de reintentar"));
     }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ApiError> status(ResponseStatusException exception) {
         return ResponseEntity.status(exception.getStatusCode()).body(new ApiError(exception.getReason()));

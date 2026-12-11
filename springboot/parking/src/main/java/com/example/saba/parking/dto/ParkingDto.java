@@ -14,20 +14,29 @@ import jakarta.validation.constraints.Size;
  */
 public record ParkingDto(
         Long id,
+        
         @Size(max = 150)
         String name,
+        
         @Size(max = 255)
         String address,
+        
         @Size(max = 120)
         String commune,
+        
         @Min(0)
         Integer totalSpaces,
+        
         @Min(0)
         Integer freeSpaces,
+        
         Boolean isActive,
+        
         @Min(0)
         Long revision,
+        
         Long updatedAt,
+        
         String status) {
 
 }
