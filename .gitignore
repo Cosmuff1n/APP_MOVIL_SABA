@@ -77,3 +77,11 @@ saba.db-shm
 
 # SABA - Android release signing (private)
 /app/keystore/
+
+# Gradle Wrapper exceptions
+!**/gradle/wrapper/gradle-wrapper.jar
+
+# Maintenance private configuration
+.env.maintenance
+.saba-maintenance.env
+/springboot/maintenance/config/local.properties
