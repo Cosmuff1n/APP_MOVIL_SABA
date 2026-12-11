@@ -1,24 +1,11 @@
 package com.example.appsaba.ui.incidents
 
 import android.widget.Toast
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import com.example.appsaba.domain.model.Parking
-import com.example.appsaba.domain.model.Service
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,32 +20,63 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.appsaba.ui.theme.AppSabaTheme
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.appsaba.domain.model.Incident
+import com.example.appsaba.domain.model.Parking
+import com.example.appsaba.domain.model.Service
+import com.example.appsaba.ui.components.ConfirmDelete
+import com.example.appsaba.ui.components.RecordCard
+import com.example.appsaba.ui.theme.AppSabaTheme
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 // colores
 
@@ -77,8 +95,7 @@ internal val DangerDot = Color(0xFFE5484D)
 internal val SuccessGreen = Color(0xFF1E9E6A)
 internal val SuccessBg = Color(0xFFE6F6EF)
 
-// Pantalla: el diseño de tu compañero queda intacto; los datos y las acciones
-// provienen de IncidentViewModel y la interfaz IncidentRepository (Room).
+// Presentación del módulo de incidencias; las operaciones pertenecen al ViewModel.
 @Composable
 fun IncidentScreen(cognitoAccessToken: String? = null) {
     val context = LocalContext.current
@@ -88,7 +105,6 @@ fun IncidentScreen(cognitoAccessToken: String? = null) {
     val parkings = uiState.parkings
     val selectedId = uiState.selectedParkingId
     val allServices = uiState.services
-    val allIncidents = uiState.incidents
     val feedback = uiState.feedback
     val busy = uiState.busy || uiState.remoteBusy
     val showSheet = uiState.isReportSheetVisible
@@ -107,28 +123,8 @@ fun IncidentScreen(cognitoAccessToken: String? = null) {
     }
     val selected = parkings.firstOrNull { it.id == selectedId }
     val services = allServices.filter { it.parkingId == selectedId }
-    // El ViewModel ya filtra Room por id local y BFF por remoteId de Parking.
-    val incidents = allIncidents
-    val incidentByTicketId = incidents.associateBy { incident ->
-        incident.remoteId?.let { "remote:$it" } ?: incident.id.toString()
-    }
-    val tickets = incidents.map { incident ->
-        Ticket(
-            id = incident.remoteId?.let { "remote:$it" } ?: incident.id.toString(),
-            equipo = if (incident.remoteId != null) "Servicio remoto #${incident.serviceId}"
-            else services.firstOrNull { it.id == incident.serviceId }?.name
-                ?: "Equipo #${incident.serviceId}",
-            tipoFalla = incident.failureType,
-            estado = when (incident.status) {
-                "fuera-servicio" -> EstadoEquipo.FUERA_DE_SERVICIO
-                "degradado" -> EstadoEquipo.DEGRADADO
-                else -> EstadoEquipo.FUNCIONAL
-            },
-            observaciones = incident.description,
-            activo = !incident.isResolved,
-            isRemote = incident.remoteId != null
-        )
-    }
+    val incidentByTicketId = uiState.incidentByTicketId
+    val tickets = uiState.tickets
     IncidentsContent(
         tickets = tickets,
         showSheet = showSheet,
@@ -166,8 +162,21 @@ fun IncidentScreen(cognitoAccessToken: String? = null) {
         remoteBusy = uiState.remoteBusy,
         remoteFeedback = uiState.remoteFeedback,
         onRefreshRemote = model::refreshRemote,
-        allowLocalReport = selected?.remoteId == null
+        allowLocalReport = selected?.remoteId == null,
+        onEditTicket = { ticket -> incidentByTicketId[ticket.id]?.let(model::beginRemoteEdit) },
+        reportDraft = uiState.reportDraft,
+        onReportDraftChange = model::changeReportDraft
     )
+    uiState.editDraft?.let { draft ->
+        IncidentEditDialog(
+            draft = draft,
+            busy = uiState.remoteBusy,
+            feedback = uiState.remoteFeedback,
+            onChange = model::changeRemoteEdit,
+            onSave = model::saveRemoteEdit,
+            onDismiss = model::cancelRemoteEdit
+        )
+    }
 }
 
 @Composable
@@ -189,7 +198,10 @@ internal fun IncidentsContent(
     remoteBusy: Boolean = false,
     remoteFeedback: String? = null,
     onRefreshRemote: () -> Unit = {},
-    allowLocalReport: Boolean = true
+    allowLocalReport: Boolean = true,
+    onEditTicket: ((Ticket) -> Unit)? = null,
+    reportDraft: IncidentReportDraft? = null,
+    onReportDraftChange: ((IncidentReportDraft) -> Unit)? = null
 ) {
     val activos = tickets.count { it.activo }
 
@@ -240,7 +252,7 @@ internal fun IncidentsContent(
         } else {
             item {
                 Text(
-                    "Registro remoto pendiente de correspondencia válida de serviceId; el formulario local no se usa para este parking.",
+                    "Para reportar en la nube falta el catálogo remoto de equipos. Puedes consultar, editar y resolver tickets existentes.",
                     fontSize = 12.sp,
                     color = TextMuted
                 )
@@ -273,18 +285,21 @@ internal fun IncidentsContent(
                     ticket = ticket,
                     onResolve = onResolveTicket,
                     onDelete = onDeleteTicket,
-                    busy = busy
+                    busy = busy,
+                    onEdit = onEditTicket
                 )
             }
         }
     }
 
-    // Comenta este bloque si todavía no creas ReportIncidentSheet.kt
+    // Formulario de reporte del mismo módulo.
     if (showSheet) {
         ReportIncidentSheet(
             onDismiss = onCloseSheet,
             onSubmit = onCreateTicket,
-            services = services
+            services = services,
+            draft = reportDraft,
+            onDraftChange = onReportDraftChange
         )
     }
 }
@@ -489,7 +504,8 @@ private fun TicketItem(
     ticket: Ticket,
     onResolve: (Ticket, String, String) -> Unit,
     onDelete: (Ticket) -> Unit,
-    busy: Boolean
+    busy: Boolean,
+    onEdit: ((Ticket) -> Unit)? = null
 ) {
     var showResolve by remember(ticket.id) { mutableStateOf(false) }
     var showDelete by remember(ticket.id) { mutableStateOf(false) }
@@ -537,6 +553,11 @@ private fun TicketItem(
             // Misma acción de resolver; el ViewModel decide Room o BFF según remoteId.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (ticket.activo) {
+                    if (ticket.isRemote && onEdit != null) {
+                        TextButton(enabled = !busy, onClick = { onEdit(ticket) }) {
+                            Text("Editar ticket")
+                        }
+                    }
                     TextButton(enabled = !busy, onClick = { showResolve = true }) {
                         Text("Resolver")
                     }
@@ -616,4 +637,486 @@ private fun IncidentsContentPreview() {
             onCreateTicket = {}
         )
     }
+}
+
+@Composable
+internal fun IncidentsAdminScreen(
+    incidents: List<Incident>, services: List<Service>,
+    parkingId: Long?, busy: Boolean, model: IncidentViewModel
+) {
+    var serviceId by remember(parkingId) { mutableStateOf<Long?>(null) }
+    var failure by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var reporter by remember { mutableStateOf("") }
+    var severity by remember { mutableStateOf("degradado") }
+    var resolving by remember { mutableStateOf<Incident?>(null) }
+    var resolver by remember { mutableStateOf("") }
+    var solution by remember { mutableStateOf("") }
+    var pendingDelete by remember { mutableStateOf<Incident?>(null) }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("3. Incidencias", style = MaterialTheme.typography.titleLarge)
+        if (parkingId == null) {
+            Text("Primero debes crear un estacionamiento.")
+        } else if (services.isEmpty()) {
+            Text("Este estacionamiento no tiene equipos. Crea uno en Equipos.")
+        } else {
+            Text("Reportar una falla", style = MaterialTheme.typography.titleMedium)
+            Text("Equipo: ${services.find { it.id == serviceId }?.name ?: "Elige uno"}")
+            services.forEach { service ->
+                FilterChip(
+                    selected = serviceId == service.id, onClick = { serviceId = service.id },
+                    label = { Text(service.name) })
+            }
+            OutlinedTextField(
+                value = failure, onValueChange = { failure = it },
+                label = { Text("Tipo de falla") }, modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = description, onValueChange = { description = it },
+                label = { Text("Descripción (máx. 240 caracteres)") },
+                modifier = Modifier.fillMaxWidth(), minLines = 2
+            )
+            OutlinedTextField(
+                value = reporter,
+                onValueChange = { reporter = it },
+                label = { Text("Nombre de quien reporta (opcional)") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text("Gravedad:")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("degradado", "fuera-servicio").forEach { status ->
+                    FilterChip(
+                        selected = severity == status, onClick = { severity = status },
+                        label = { Text(status) })
+                }
+            }
+            Button(enabled = !busy, onClick = {
+                model.reportIncident(parkingId, serviceId, failure, description, severity, reporter)
+            }) { Text("Registrar ticket local") }
+        }
+        Text(
+            "Historial: ${incidents.size} · Abiertas: ${incidents.count { !it.isResolved }}",
+            style = MaterialTheme.typography.titleMedium
+        )
+        if (incidents.isEmpty()) Text("Aún no hay incidencias registradas.")
+        incidents.forEach { incident ->
+            RecordCard("${incident.ticketCode} · ${if (incident.isResolved) "Resuelto" else "Abierto"}") {
+                Text("Equipo: ${services.find { it.id == incident.serviceId }?.name ?: incident.serviceId}")
+                Text("${incident.failureType} · ${incident.status}")
+                Text(incident.description)
+                Text(
+                    "Reportó: ${incident.reporterName.ifBlank { "No indicado" }} · ${
+                        localTime(
+                            incident.reportedAt
+                        )
+                    }"
+                )
+                if (incident.isResolved) {
+                    Text("Resuelto por: ${incident.resolvedByName.orEmpty()}")
+                    Text(incident.resolutionDescription.orEmpty())
+                } else {
+                    if (resolving?.id == incident.id) {
+                        OutlinedTextField(
+                            value = resolver, onValueChange = { resolver = it },
+                            label = { Text("Quién resolvió") }, modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = solution,
+                            onValueChange = { solution = it },
+                            label = { Text("Qué hizo (máx. 300)") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(enabled = !busy, onClick = {
+                                model.resolveIncident(incident, resolver, solution)
+                            }) { Text("Guardar resolución") }
+                            TextButton(onClick = { resolving = null }) { Text("Cancelar") }
+                        }
+                    } else {
+                        Button(onClick = {
+                            resolving = incident; resolver = ""; solution = ""
+                        }) { Text("Resolver") }
+                    }
+                }
+                if (incident.remoteId == null) {
+                    TextButton(
+                        enabled = !busy,
+                        onClick = { pendingDelete = incident }) { Text("Eliminar ticket") }
+                }
+            }
+        }
+    }
+    pendingDelete?.let { incident ->
+        ConfirmDelete(
+            "el ticket '${incident.ticketCode}'",
+            onConfirm = { pendingDelete = null; model.deleteIncident(incident) },
+            onCancel = { pendingDelete = null })
+    }
+}
+
+private fun localTime(epochMillis: Long): String =
+    SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault()).format(Date(epochMillis))
+
+private val fallas = listOf(
+    "Falla en cajero automático",
+    "Barrera no abre",
+    "Sensor defectuoso",
+    "Otro"
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ReportIncidentSheet(
+    onDismiss: () -> Unit,
+    onSubmit: (Ticket) -> Unit,
+    services: List<Service> = emptyList(),
+    draft: IncidentReportDraft? = null,
+    onDraftChange: ((IncidentReportDraft) -> Unit)? = null
+) {
+    var standaloneDraft by remember { mutableStateOf(IncidentReportDraft()) }
+    val currentDraft = draft ?: standaloneDraft
+    fun change(next: IncidentReportDraft) {
+        if (onDraftChange != null) onDraftChange(next) else standaloneDraft = next
+    }
+    val selectedServiceId = currentDraft.serviceId
+    LaunchedEffect(services, selectedServiceId) {
+        if (services.none { it.id == selectedServiceId }) {
+            val firstId = services.firstOrNull()?.id
+            if (firstId != selectedServiceId) change(currentDraft.copy(serviceId = firstId))
+        }
+    }
+    val equipo = services.firstOrNull { it.id == selectedServiceId }
+    val falla = currentDraft.failure
+    val estado = currentDraft.severity
+    val obs = currentDraft.description
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Color.White
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Encabezado
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "NUEVA INCIDENCIA",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextMuted,
+                        letterSpacing = 1.sp
+                    )
+                    Text(
+                        "Reportar un incidente",
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextDark
+                    )
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(ScreenBg)
+                ) {
+                    Icon(Icons.Filled.Close, contentDescription = "Cerrar")
+                }
+            }
+
+            FormField("Equipo afectado") {
+                if (services.isEmpty()) {
+                    Text(
+                        "No hay equipos en este parking. Agrégalos en Administrar datos locales.",
+                        color = TextMuted
+                    )
+                } else {
+                    // Usar ID verdadero de Room, nunca nombres ficticios del Preview.
+                    val labels = services.map { "${it.name} (#${it.id})" }
+                    val selectedLabel = equipo?.let { "${it.name} (#${it.id})" }.orEmpty()
+                    SimpleDropdown(labels, selectedLabel) { label ->
+                        change(currentDraft.copy(serviceId = services.firstOrNull {
+                            "${it.name} (#${it.id})" == label
+                        }?.id))
+                    }
+                }
+            }
+
+            FormField("Tipo de falla") {
+                SimpleDropdown(fallas, falla) { change(currentDraft.copy(failure = it)) }
+            }
+
+            FormField("Estado") {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StatusCard(
+                        title = "Degradado",
+                        subtitle = "Operación parcial",
+                        dot = WarnDot,
+                        selectedBg = WarnBg,
+                        selectedBorder = WarnBorder,
+                        selected = estado == EstadoEquipo.DEGRADADO,
+                        modifier = Modifier.weight(1f)
+                    ) { change(currentDraft.copy(severity = EstadoEquipo.DEGRADADO)) }
+
+                    StatusCard(
+                        title = "Fuera de servicio",
+                        subtitle = "Fuera de servicio",
+                        dot = DangerDot,
+                        selectedBg = Color(0xFFFFF0F0),
+                        selectedBorder = DangerDot,
+                        selected = estado == EstadoEquipo.FUERA_DE_SERVICIO,
+                        modifier = Modifier.weight(1f)
+                    ) { change(currentDraft.copy(severity = EstadoEquipo.FUERA_DE_SERVICIO)) }
+                }
+            }
+
+            FormField("Observaciones") {
+                OutlinedTextField(
+                    value = obs,
+                    onValueChange = { if (it.length <= 240) change(currentDraft.copy(description = it)) },
+                    placeholder = { Text("Describe qué ocurrió, síntomas observados y contexto…") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(130.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    supportingText = {
+                        Text(
+                            "${obs.length}/240",
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.End
+                        )
+                    }
+                )
+            }
+
+            FormField("Evidencia mediante fotografía o video (Opcional)") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .border(BorderStroke(1.dp, BlueBorder), RoundedCornerShape(16.dp))
+                        .clickable { /* TODO: cámara / galería */ }
+                        .padding(vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(BlueSoft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Outlined.CameraAlt, contentDescription = null, tint = BlueDark)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Agregar fotografía o video",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp
+                    )
+                    Text(
+                        "Opcional · Captura o selecciona desde la galería",
+                        fontSize = 11.sp,
+                        color = TextMuted
+                    )
+                }
+            }
+
+            InfoCard("Registro automático", "Ticket generado y guardado en Room (SQLite)")
+            InfoCard(
+                "Actualización en tiempo real",
+                "Al publicar, la incidencia se mostrará en el historial local."
+            )
+
+            Button(
+                onClick = {
+                    onSubmit(
+                        Ticket(
+                            id = selectedServiceId?.toString().orEmpty(),
+                            equipo = equipo?.name.orEmpty(),
+                            tipoFalla = falla,
+                            estado = estado,
+                            observaciones = obs
+                        )
+                    )
+                },
+                enabled = equipo != null && currentDraft.isValid,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+            ) {
+                Text("Publicar incidencia", fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FormField(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextDark)
+        content()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SimpleDropdown(
+    options: List<String>,
+    selected: String,
+    onSelect: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it }
+    ) {
+        OutlinedTextField(
+            value = selected,
+            onValueChange = {},
+            readOnly = true,
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+            modifier = Modifier
+                .menuAnchor()
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp)
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = {
+                        onSelect(option)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusCard(
+    title: String,
+    subtitle: String,
+    dot: Color,
+    selectedBg: Color,
+    selectedBorder: Color,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) selectedBg else ScreenBg)
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) selectedBorder else FieldBorder,
+                shape = RoundedCornerShape(14.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(dot)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+        }
+        Text(subtitle, fontSize = 10.sp, color = TextMuted)
+    }
+}
+
+@Composable
+private fun InfoCard(title: String, detail: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(BlueSoft)
+            .padding(14.dp)
+    ) {
+        Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        Text(detail, fontSize = 11.sp, color = TextMuted)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun IncidentEditDialog(
+    draft: IncidentEditDraft,
+    busy: Boolean,
+    feedback: String?,
+    onChange: (IncidentEditDraft) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("Editar incidencia") },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(draft.incident.ticketCode, color = TextMuted)
+                OutlinedTextField(
+                    value = draft.failure,
+                    onValueChange = { onChange(draft.copy(failure = it)) },
+                    enabled = !busy,
+                    label = { Text("Tipo de falla") },
+                    supportingText = { Text("${draft.failure.length}/120") }
+                )
+                OutlinedTextField(
+                    value = draft.description,
+                    onValueChange = { onChange(draft.copy(description = it)) },
+                    enabled = !busy,
+                    label = { Text("Observaciones") },
+                    supportingText = { Text("${draft.description.length}/240") },
+                    minLines = 2
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("degradado", "fuera-servicio").forEach { severity ->
+                        FilterChip(
+                            selected = draft.status == severity,
+                            onClick = { onChange(draft.copy(status = severity)) },
+                            enabled = !busy,
+                            label = { Text(if (severity == "degradado") "Degradado" else "Fuera de servicio") }
+                        )
+                    }
+                }
+                feedback?.let { Text(it, color = TextMuted) }
+            }
+        },
+        confirmButton = {
+            Button(enabled = !busy && draft.isValid, onClick = onSave) {
+                Text(if (busy) "Guardando..." else "Guardar en BFF")
+            }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancelar") } }
+    )
 }

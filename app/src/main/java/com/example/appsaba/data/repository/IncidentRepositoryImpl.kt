@@ -56,6 +56,20 @@ class IncidentRepositoryImpl @Inject constructor(
         return remote.create(token, request).toDomain()
     }
 
+    override suspend fun editRemote(token: String, incident: Incident, failureType: String,
+                                    description: String, status: String): Incident {
+        val remoteId = requireNotNull(incident.remoteId) { "No es una incidencia remota" }
+        require(remoteId > 0 && !incident.isResolved) { "Solo se editan incidencias remotas abiertas" }
+        require(failureType.isNotBlank() && failureType.trim().length <= 120) { "Tipo de falla inválido" }
+        require(description.isNotBlank() && description.trim().length <= 240) { "Descripción inválida" }
+        require(status in setOf("degradado", "fuera-servicio")) { "Estado remoto inválido" }
+        val request = BffIncidentDto(
+            failureType = failureType.trim(), description = description.trim(),
+            status = status, isResolved = false
+        )
+        return remote.update(token, remoteId, request).toDomain()
+    }
+
     override suspend fun resolveRemote(token: String, incident: Incident,
                                        resolvedByName: String, resolutionDescription: String): Incident {
         require(!incident.isResolved) { "La incidencia ya está resuelta" }

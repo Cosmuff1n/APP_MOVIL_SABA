@@ -9,6 +9,7 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import retrofit2.HttpException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -33,7 +34,12 @@ class IncidentViewModel @Inject constructor(
     @ApplicationContext private val context: Context
 ) : CommonViewModel() {
     private val selected = MutableStateFlow<Long?>(null)
-    private var remoteToken: String? = null
+    private val tokenFlow = MutableStateFlow<String?>(null)
+    private val remoteToken: String? get() = tokenFlow.value
+    private var remoteJob: Job? = null
+    private var sessionGeneration = 0L
+    private val reportDraft = MutableStateFlow(IncidentReportDraft())
+    private val editDraft = MutableStateFlow<IncidentEditDraft?>(null)
     private val remoteIncidents = MutableStateFlow<List<Incident>>(emptyList())
     private val remoteBusy = MutableStateFlow(false)
     private val remoteFeedback = MutableStateFlow<String?>(null)
@@ -46,7 +52,7 @@ class IncidentViewModel @Inject constructor(
     }
     val uiState: StateFlow<IncidentUiState> = combine(
         parkings.observeAll(), parkings.observeRemote(), selected, serviceFlow, incidentFlow,
-        reportVisible, status, remoteIncidents, remoteBusy, remoteFeedback
+        reportVisible, status, remoteIncidents, remoteBusy, remoteFeedback, tokenFlow, reportDraft, editDraft
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val parkingList = (values[0] as List<com.example.appsaba.domain.model.Parking>) +
@@ -60,7 +66,7 @@ class IncidentViewModel @Inject constructor(
         // Un solo listado visible. Incidencias remotas no se insertan en Room sin
         // resolver primero las FK locales parkingId/serviceId y las evidencias.
         val visible = ticketList.filter { it.parkingId == parkingId } +
-            (if (serverParkingId != null) (values[7] as List<Incident>).filter { it.parkingId == serverParkingId }
+            (if (serverParkingId != null && values[10] != null) (values[7] as List<Incident>).filter { it.parkingId == serverParkingId }
              else emptyList())
         IncidentUiState(
             parkings = parkingList,
@@ -72,14 +78,23 @@ class IncidentViewModel @Inject constructor(
             feedback = action.feedback,
             remoteBusy = values[8] as Boolean,
             remoteFeedback = values[9] as String?,
-            remoteAvailable = serverParkingId != null && remoteToken != null
+            remoteAvailable = serverParkingId != null && values[10] != null,
+            reportDraft = values[11] as IncidentReportDraft,
+            editDraft = values[12] as IncidentEditDraft?
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), IncidentUiState())
 
     fun setRemoteToken(token: String?) {
         val normalized = token?.takeIf(String::isNotBlank)
         if (normalized == remoteToken) return
-        remoteToken = normalized
+        sessionGeneration++
+        remoteJob?.cancel()
+        remoteJob = null
+        remoteBusy.value = false
+        tokenFlow.value = normalized
+        editDraft.value = null
+        reportDraft.value = IncidentReportDraft()
+        reportVisible.value = false
         remoteIncidents.value = emptyList()
         remoteFeedback.value = null
         if (normalized != null) refreshRemote()
@@ -87,34 +102,77 @@ class IncidentViewModel @Inject constructor(
 
     private fun remoteAction(operation: suspend (String) -> Unit) {
         val token = remoteToken ?: return
+        val generation = sessionGeneration
         if (remoteBusy.value) return
         remoteBusy.value = true
         remoteFeedback.value = null
-        viewModelScope.launch {
+        remoteJob = viewModelScope.launch {
             try {
                 operation(token)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: HttpException) {
-                if (remoteToken == token) remoteFeedback.value = "BFF: HTTP ${error.code()}; Room no fue modificado"
+                if (sessionGeneration == generation && remoteToken == token) remoteFeedback.value = "BFF: HTTP ${error.code()}; Room no fue modificado"
             } catch (error: Exception) {
-                if (remoteToken == token) remoteFeedback.value = "Sin conexión al BFF: ${error.localizedMessage}"
+                if (sessionGeneration == generation && remoteToken == token) remoteFeedback.value = "Sin conexión al BFF: ${error.localizedMessage}"
             } finally {
-                if (remoteToken == token) remoteBusy.value = false
+                if (sessionGeneration == generation && remoteToken == token) remoteBusy.value = false
             }
         }
     }
 
     private suspend fun reloadRemote(token: String) {
+        val generation = sessionGeneration
         val data = repository.listRemote(token)
-        if (remoteToken == token) remoteIncidents.value = data
+        if (generation == sessionGeneration && remoteToken == token) remoteIncidents.value = data
     }
 
     fun refreshRemote() = remoteAction { reloadRemote(it) }
 
-    fun selectParking(id: Long?) { selected.value = id }
-    fun openSheet() { reportVisible.value = true }
+    fun selectParking(id: Long?) {
+        if (selected.value == id) return
+        selected.value = id
+        reportDraft.value = IncidentReportDraft()
+        reportVisible.value = false
+        editDraft.value = null
+    }
+    fun openSheet() {
+        reportDraft.value = IncidentReportDraft()
+        reportVisible.value = true
+    }
     fun closeSheet() { reportVisible.value = false }
+    fun changeReportDraft(draft: IncidentReportDraft) { reportDraft.value = draft }
+
+    fun beginRemoteEdit(incident: Incident) {
+        if (remoteToken == null || remoteBusy.value || incident.isResolved || (incident.remoteId ?: 0L) <= 0L) return
+        remoteFeedback.value = null
+        editDraft.value = IncidentEditDraft(incident)
+    }
+
+    fun changeRemoteEdit(draft: IncidentEditDraft) {
+        if (!remoteBusy.value && editDraft.value?.incident == draft.incident) editDraft.value = draft
+    }
+
+    fun cancelRemoteEdit() {
+        if (!remoteBusy.value) editDraft.value = null
+    }
+
+    fun saveRemoteEdit() {
+        val draft = editDraft.value ?: return
+        if (!draft.isValid) return
+        val generation = sessionGeneration
+        remoteAction { token ->
+            val updated = repository.editRemote(token, draft.incident, draft.failure, draft.description, draft.status)
+            if (generation == sessionGeneration && remoteToken == token) {
+                // PUT ya fue confirmado: no repetir la escritura si falla una consulta posterior.
+                remoteIncidents.value = remoteIncidents.value.map { item ->
+                    if (item.remoteId == updated.remoteId) updated else item
+                }
+                editDraft.value = null
+                remoteFeedback.value = "Incidencia actualizada en BFF"
+            }
+        }
+    }
 
     fun reportIncident(parkingId: Long?, serviceId: Long?, failure: String,
                        description: String, severity: String, reporter: String, evidenceUri: Uri? = null) {

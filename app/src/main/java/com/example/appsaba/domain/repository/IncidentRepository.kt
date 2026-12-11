@@ -18,6 +18,8 @@ interface IncidentRepository {
     suspend fun createRemote(token: String, parkingId: Long, serviceId: Long,
                              reporterName: String, failureType: String,
                              description: String, status: String): Incident
+    suspend fun editRemote(token: String, incident: Incident, failureType: String,
+                           description: String, status: String): Incident
     suspend fun resolveRemote(token: String, incident: Incident,
                               resolvedByName: String, resolutionDescription: String): Incident
 }
