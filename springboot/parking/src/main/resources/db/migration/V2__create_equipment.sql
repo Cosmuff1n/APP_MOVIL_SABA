@@ -15,3 +15,8 @@ CREATE TABLE parking_equipment (
     CONSTRAINT ck_equipment_status CHECK (status IN ('operativo','degradado','fuera-servicio'))
 );
 CREATE INDEX idx_equipment_parking ON parking_equipment (parking_id, retired);
+
+ALTER TABLE public.parking_equipment ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE public.parking_equipment
+FROM anon, authenticated;
