@@ -1,0 +1,12 @@
+services:
+  maintenance:
+    image: saba-maintenance:local
+    restart: unless-stopped
+    env_file:
+      - ${SABA_MAINTENANCE_ENV_FILE:-/home/ec2-user/.saba-maintenance.env}
+    environment:
+      SERVER_PORT: "8083"
+      PARKING_BASE_URL: http://parking:8081
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0 -XX:ActiveProcessorCount=2"
+    mem_limit: 768m
+    # No public ports. Uses the same default Compose network as Parking/BFF.

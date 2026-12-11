@@ -14,6 +14,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.appsaba.domain.model.EquipmentDetails
+import com.example.appsaba.domain.model.AppRole
+import com.example.appsaba.ui.scheduledmaintenance.ScheduledMaintenanceScreen
+import androidx.compose.foundation.horizontalScroll
 import com.example.appsaba.domain.model.RemoteEquipment
 import com.example.appsaba.ui.maintenance.MaintenanceScreen
 
@@ -22,23 +25,37 @@ private val EquipmentBlue = Color(0xFF0B72B9)
 /** Mantencion local sigue disponible; el catalogo remoto se mantiene separado. */
 @Composable
 fun EquipmentMaintenancePanel(cognitoAccessToken: String?, canManageEquipment: Boolean,
-    onManageEquipment: () -> Unit) {
+    onManageEquipment: () -> Unit) = EquipmentMaintenancePanel(cognitoAccessToken, canManageEquipment,
+    onManageEquipment, AppRole.UNASSIGNED)
+
+@Composable
+fun EquipmentMaintenancePanel(cognitoAccessToken: String?, canManageEquipment: Boolean,
+    onManageEquipment: () -> Unit, role: AppRole) {
     val token = cognitoAccessToken?.takeIf { it.isNotBlank() }
-    var showRemote by remember(token) { mutableStateOf(token != null) }
+    val canSchedule = role in setOf(AppRole.ADMIN, AppRole.PARKING_LEADER, AppRole.MAINTENANCE_TEAM)
+    var selectedPanel by remember(token, role) { mutableStateOf(if (token != null) MaintenancePanelTab.EQUIPMENT else MaintenancePanelTab.LOCAL) }
     Column(Modifier.fillMaxSize()) {
         if (token != null) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = showRemote, onClick = { showRemote = true }, label = { Text("Equipos en nube") })
-                FilterChip(selected = !showRemote, onClick = { showRemote = false }, label = { Text("Datos locales") })
+                FilterChip(selected = selectedPanel == MaintenancePanelTab.EQUIPMENT,
+                    onClick = { selectedPanel = MaintenancePanelTab.EQUIPMENT }, label = { Text("Equipos en nube") })
+                if (canSchedule) FilterChip(selected = selectedPanel == MaintenancePanelTab.SCHEDULED,
+                    onClick = { selectedPanel = MaintenancePanelTab.SCHEDULED }, label = { Text("Programados") })
+                FilterChip(selected = selectedPanel == MaintenancePanelTab.LOCAL,
+                    onClick = { selectedPanel = MaintenancePanelTab.LOCAL }, label = { Text("Datos locales") })
             }
         }
         Box(Modifier.weight(1f)) {
-            if (showRemote && token != null) EquipmentScreen(token, canManageEquipment)
-            else MaintenanceScreen(canManageEquipment = canManageEquipment, onManageEquipment = onManageEquipment)
+            when {
+                selectedPanel == MaintenancePanelTab.EQUIPMENT && token != null -> EquipmentScreen(token, canManageEquipment)
+                selectedPanel == MaintenancePanelTab.SCHEDULED && token != null && canSchedule -> ScheduledMaintenanceScreen(token, role)
+                else -> MaintenanceScreen(canManageEquipment = canManageEquipment, onManageEquipment = onManageEquipment)
+            }
         }
     }
 }
+private enum class MaintenancePanelTab { EQUIPMENT, SCHEDULED, LOCAL }
 
 @Composable
 fun EquipmentScreen(token: String, canManage: Boolean) {

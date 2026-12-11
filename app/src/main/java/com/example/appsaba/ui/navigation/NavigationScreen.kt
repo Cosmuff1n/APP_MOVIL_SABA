@@ -86,7 +86,8 @@ internal fun NavigationScreen(
                 MainSection.MAINTENANCE -> EquipmentMaintenancePanel(
                     cognitoAccessToken = cognitoAccessToken,
                     canManageEquipment = state.canManageEquipment,
-                    onManageEquipment = { navigationViewModel.navigate(MainSection.ALL_DATA, 1) }
+                    onManageEquipment = { navigationViewModel.navigate(MainSection.ALL_DATA, 1) },
+                    role = state.role
                 )
                 MainSection.ALL_DATA -> SabaDataScreen(
                     onBack = { navigationViewModel.navigate(MainSection.HOME) },
