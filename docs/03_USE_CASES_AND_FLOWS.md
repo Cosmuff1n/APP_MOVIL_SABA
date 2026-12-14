@@ -1,4 +1,24 @@
 # SABA: Casos de uso y flujos
+- [SABA: Casos de uso y flujos](#saba-casos-de-uso-y-flujos)
+  - [1. Flujos de la versión 3.0.0](#1-flujos-de-la-versión-300)
+  - [2. Pantallas y validaciones](#2-pantallas-y-validaciones)
+  - [3. Secuencia de demostración recomendada](#3-secuencia-de-demostración-recomendada)
+  - [4. Historias de usuario del levantamiento original](#4-historias-de-usuario-del-levantamiento-original)
+- [1. Historias de usuario y criterios de aceptación](#1-historias-de-usuario-y-criterios-de-aceptación)
+    - [HU-01: Estado operacional \[MVP\]](#hu-01-estado-operacional-mvp)
+    - [HU-02: Estado operacional \[MVP\]](#hu-02-estado-operacional-mvp)
+    - [HU-03: Incidentes \[MVP\]](#hu-03-incidentes-mvp)
+    - [HU-04: Incidentes \[MVP\]](#hu-04-incidentes-mvp)
+    - [HU-05: Procedimientos \[MVP\]](#hu-05-procedimientos-mvp)
+  - [HU-06: Directorio \[MVP\]](#hu-06-directorio-mvp)
+    - [HU-07: Mantenimiento \[Posterior\]](#hu-07-mantenimiento-posterior)
+    - [HU-08: Incidentes \[MVP\]](#hu-08-incidentes-mvp)
+    - [HU-09: Incidentes \[MVP\]](#hu-09-incidentes-mvp)
+    - [HU-10: Alertas \[Posterior\]](#hu-10-alertas-posterior)
+    - [HU-11: Indicadores \[Posterior\]](#hu-11-indicadores-posterior)
+    - [HU-12: Mantenimiento \[Posterior\]](#hu-12-mantenimiento-posterior)
+    - [HU-13: Login y Registro \[MVP\]](#hu-13-login-y-registro-mvp)
+    - [HU-14: Selector de Usuario  \[Posterior\]](#hu-14-selector-de-usuario--posterior)
 
 ## 1. Flujos de la versión 3.0.0
 

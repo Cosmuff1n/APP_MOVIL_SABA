@@ -1,4 +1,10 @@
 # SABA: Autenticación y seguridad
+- [SABA: Autenticación y seguridad](#saba-autenticación-y-seguridad)
+  - [1. Autenticación Cognito](#1-autenticación-cognito)
+  - [2. RBAC en BFF y microservicios](#2-rbac-en-bff-y-microservicios)
+  - [3. Configuración y protección de secretos](#3-configuración-y-protección-de-secretos)
+  - [4. Comprobaciones de seguridad](#4-comprobaciones-de-seguridad)
+  - [5. Límites y producción](#5-límites-y-producción)
 
 ## 1. Autenticación Cognito
 

@@ -1,4 +1,11 @@
 # SABA: Contratos API y endpoints
+- [SABA: Contratos API y endpoints](#saba-contratos-api-y-endpoints)
+  - [Lectura del contrato](#lectura-del-contrato)
+  - [1. Parking (8081)](#1-parking-8081)
+  - [2. Equipos — Parking](#2-equipos--parking)
+  - [3. Incidents (8082)](#3-incidents-8082)
+  - [4. Maintenance (8083)](#4-maintenance-8083)
+  - [5. Respuestas y errores](#5-respuestas-y-errores)
 
 ## Lectura del contrato
 

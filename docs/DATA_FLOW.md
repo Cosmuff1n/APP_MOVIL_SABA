@@ -1,4 +1,9 @@
 # SABA: Flujo de datos y sincronización
+- [SABA: Flujo de datos y sincronización](#saba-flujo-de-datos-y-sincronización)
+  - [1. Flujo general](#1-flujo-general)
+  - [2. Room y reconciliación](#2-room-y-reconciliación)
+  - [3. Ejemplos](#3-ejemplos)
+  - [4. Verificación y límites](#4-verificación-y-límites)
 
 ## 1. Flujo general
 

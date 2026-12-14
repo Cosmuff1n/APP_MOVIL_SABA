@@ -1,4 +1,11 @@
 # SABA: Persistencia local y remota
+- [SABA: Persistencia local y remota](#saba-persistencia-local-y-remota)
+  - [1. Persistencia local (Room)](#1-persistencia-local-room)
+    - [1.1 Identidades y migraciones](#11-identidades-y-migraciones)
+  - [2. Persistencia del backend](#2-persistencia-del-backend)
+    - [2.1 Tablas remotas](#21-tablas-remotas)
+    - [2.2 Separación del esquema Maintenance](#22-separación-del-esquema-maintenance)
+    - [2.3 Diagnóstico no destructivo](#23-diagnóstico-no-destructivo)
 
 ## 1. Persistencia local (Room)
 

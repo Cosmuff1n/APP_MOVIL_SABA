@@ -1,4 +1,11 @@
 # SABA: Pruebas y verificación
+- [SABA: Pruebas y verificación](#saba-pruebas-y-verificación)
+  - [1. Herramientas y alcance](#1-herramientas-y-alcance)
+  - [2. Suites existentes (ejemplos verificables en el código)](#2-suites-existentes-ejemplos-verificables-en-el-código)
+  - [3. Ejecución desde la raíz (PowerShell)](#3-ejecución-desde-la-raíz-powershell)
+  - [4. Casos de aceptación y regresión](#4-casos-de-aceptación-y-regresión)
+  - [5. Resultados conocidos y pendientes](#5-resultados-conocidos-y-pendientes)
+  - [6. Firma y verificación del APK](#6-firma-y-verificación-del-apk)
 
 ## 1. Herramientas y alcance
 

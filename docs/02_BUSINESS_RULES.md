@@ -1,4 +1,9 @@
 # SABA: Reglas de negocio y validaciones
+- [SABA: Reglas de negocio y validaciones](#saba-reglas-de-negocio-y-validaciones)
+  - [1. Reglas funcionales de la versión 3.0.0](#1-reglas-funcionales-de-la-versión-300)
+  - [2. Validación entre microservicios](#2-validación-entre-microservicios)
+  - [3. Ciclo de mantenimiento programado](#3-ciclo-de-mantenimiento-programado)
+  - [4. Validaciones de entrada y errores](#4-validaciones-de-entrada-y-errores)
 
 ## 1. Reglas funcionales de la versión 3.0.0
 

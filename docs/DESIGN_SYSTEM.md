@@ -1,5 +1,4 @@
 # SABA: Sistema de diseño e interfaz
-
 - [SABA: Sistema de diseño e interfaz](#saba-sistema-de-diseño-e-interfaz)
 - [1. Organización visual](#1-organización-visual)
 - [2. Pantallas y componentes funcionales](#2-pantallas-y-componentes-funcionales)
