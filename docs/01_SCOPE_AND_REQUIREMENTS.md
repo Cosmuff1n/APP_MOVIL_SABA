@@ -1,33 +1,35 @@
 # SABA: Alcance y requerimientos
 
-> Análisis y levantamiento preliminar. Los RF, RNF y prioridades mantienen el carácter propuesto del informe original.
+## Estado del alcance — versión 3.0.0
 
-- [SABA: Alcance y requerimientos](#saba-alcance-y-requerimientos)
-- [1. Contexto, problema y objetivos](#1-contexto-problema-y-objetivos)
-  - [1.1 Problema de negocio](#11-problema-de-negocio)
-  - [1.2 Objetivo general](#12-objetivo-general)
-  - [1.3 Objetivos específicos](#13-objetivos-específicos)
-  - [1.4 Contexto tecnológico y límites](#14-contexto-tecnológico-y-límites)
-- [2. MVP: alcance y flujo principal](#2-mvp-alcance-y-flujo-principal)
-- [3. Módulos funcionales identificados](#3-módulos-funcionales-identificados)
-- [4. Actores y perfiles preliminares](#4-actores-y-perfiles-preliminares)
-- [5. Requerimientos funcionales](#5-requerimientos-funcionales)
-  - [5.1 Estado operacional](#51-estado-operacional)
-  - [5.2 Gestión de incidentes](#52-gestión-de-incidentes)
-  - [5.3 Manuales y procedimientos](#53-manuales-y-procedimientos)
-  - [5.4 Directorio y soporte](#54-directorio-y-soporte)
-  - [5.5 Alertas](#55-alertas)
-  - [5.6 Reportes e indicadores](#56-reportes-e-indicadores)
-  - [5.7 Mantenimiento preventivo](#57-mantenimiento-preventivo)
-- [6. Requerimientos no funcionales propuestos](#6-requerimientos-no-funcionales-propuestos)
-  - [6.1 Seguridad y acceso](#61-seguridad-y-acceso)
-  - [6.2 Usabilidad y accesibilidad](#62-usabilidad-y-accesibilidad)
-  - [6.3 Rendimiento](#63-rendimiento)
-  - [6.4 Disponibilidad y confiabilidad](#64-disponibilidad-y-confiabilidad)
-  - [6.5 Compatibilidad e interoperabilidad](#65-compatibilidad-e-interoperabilidad)
-  - [6.6 Trazabilidad y auditoría](#66-trazabilidad-y-auditoría)
-  - [6.7 Mantenibilidad y escalabilidad](#67-mantenibilidad-y-escalabilidad)
+El producto se orienta a continuidad operacional, no al control físico de equipos ni al cobro. Se distinguen las capacidades implementadas de los requerimientos preliminares; estos últimos se conservan a continuación como referencia de levantamiento, no como evidencia de cumplimiento contractual.
 
+| Módulo | Estado en 3.0.0 |
+|---|---|
+| Estado operacional | Consulta de parking, capacidad y equipos según rol; administración remota ADMIN |
+| Incidencias | Registro, consulta, edición y resolución remota; evidencia multimedia compartida pendiente |
+| Guías | Procedimientos iniciales y acceso al marcador; contenido y contacto requieren validación real |
+| Directorio | Contacto de demostración; directorio completo por proveedor pendiente |
+| Alertas | Notificaciones push operacionales no acreditadas |
+| Indicadores | Información operativa básica; métricas históricas/ROI no acreditados |
+| Mantenimiento preventivo | Programación remota, recurrencia, estados y archivo; reporte formal y evidencia remota pendientes |
+| Acceso | Cognito en release, cuatro perfiles; acceso local de prueba solo debug |
+| Selector de usuario | Cierre e inicio de sesión; no se acredita selector multicuenta persistente |
+
+### Perfiles implementados
+
+| Perfil | Responsabilidad |
+|---|---|
+| ADMIN | Estacionamientos, equipos, incidencias y mantenimientos; administración local |
+| PARKING_LEADER | Consulta operativa, incidencias, programación y ejecución de mantenimiento |
+| MAINTENANCE_TEAM | Consulta operativa, incidencias y ejecución de mantenimiento |
+| CUSTOMER | Consulta de estacionamientos, sin acceso a módulos internos |
+
+Sin grupo funcional único: `UNASSIGNED`, sin permisos remotos. La matriz completa está en [SECURITY.md](SECURITY.md). La release utiliza Room para datos locales y caché, PostgreSQL para datos remotos mediante BFF y tres microservicios. No se promete funcionamiento offline integral.
+
+## Requerimientos del levantamiento original (referencia histórica)
+
+Las secciones siguientes mantienen sus IDs RF/RNF y prioridades originales para trazabilidad. Expresiones como "deberá", "posterior" y perfiles preliminares describen ese levantamiento, no necesariamente el estado de la release. Para las reglas y flujos efectivos consultar [02_BUSINESS_RULES.md](02_BUSINESS_RULES.md) y [03_USE_CASES_AND_FLOWS.md](03_USE_CASES_AND_FLOWS.md).
 
 # 1. Contexto, problema y objetivos
 
@@ -52,7 +54,7 @@ Desarrollar una aplicación móvil que centralice información operacional y apo
 
 ## 1.4 Contexto tecnológico y límites
 
-La empresa opera una varieda de equipos:
+La empresa opera una variedad de equipos:
 - Barreras
 - Cajeros
 - Dispositivos de entrada/salida

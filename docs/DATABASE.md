@@ -1,222 +1,60 @@
 # SABA: Persistencia local y remota
 
-- [SABA: Persistencia local y remota](#saba-persistencia-local-y-remota)
-- [1. Persistencia de datos](#1-persistencia-de-datos)
-    - [Documentar las entidades, DAOs, relaciones, repositorios y operaciones realizadas con Room.](#documentar-las-entidades-daos-relaciones-repositorios-y-operaciones-realizadas-con-room)
-  - [1.1 Entidades](#11-entidades)
-  - [1.2 Data Access Objects (DAO)](#12-data-access-objects-dao)
-  - [1.3 Repositorios y fuentes de datos](#13-repositorios-y-fuentes-de-datos)
-    - [1.3.1 AppDatabase.kt](#131-appdatabasekt)
-    - [1.3.2 ParkingLocalDataSource.kt](#132-parkinglocaldatasourcekt)
-- [2. Diseño inicial de persistencia backend](#2-diseño-inicial-de-persistencia-backend)
-  - [2.1 Persistencia y migraciones en el backend](#21-persistencia-y-migraciones-en-el-backend)
+## 1. Persistencia local (Room)
 
+`AppDatabase` define la base `saba_database`, versión 3, con cuatro entidades, sus DAO y migraciones incrementales. Room administra SQLite; no equivale a una base PostgreSQL embebida. El acceso se encapsula en LocalDataSource y RepositoryImpl; Flow permite observar cambios de consultas.
 
-# 1. Persistencia de datos
+| Tabla / entidad | Campos y relaciones relevantes | DAO |
+|---|---|---|
+| `parkings` / ParkingEntity | ID local, nombre, dirección, comuna, capacidad, libres, activo; `remoteId` único opcional, revisión y fechas de sincronización | ParkingDao |
+| `services` / ServiceEntity | `parkingId` local (FK RESTRICT), nombre, tipo, detalle, estado, fecha, problema | ServiceDao |
+| `incidents` / IncidentEntity | ticket único, referencias a parking/equipo/usuarios locales (RESTRICT), descripción, estado, evidencia URI local, datos de resolución | IncidentDao |
+| `users` / UserEntity | Identidad local de demostración y datos de usuario | UserDao |
 
-### Documentar las entidades, DAOs, relaciones, repositorios y operaciones realizadas con Room.
+### 1.1 Identidades y migraciones
 
-SABA utiliza Room como mecanismo de persistencia local, permitiendo almacenar información en una base de datos SQLite dentro del dispositivo Android.
+- 1→2: introduce `remote_parkings` como caché de la API.
+- 2→3: incorpora `remoteId`, `revision`, `remoteUpdatedAt`, `lastSyncedAt` e índice único en `parkings`; traslada la caché con ID local negativo `-(remoteId+1)` y elimina la tabla auxiliar. Los IDs locales autogenerados y remotos no se mezclan.
+- El parche 06 amplía la reconciliación de la caché sin modificar la versión de Room. Equipos e incidencias remotos no constituyen una réplica íntegra de las tablas locales. Maintenance programado remoto no añade una quinta entidad Room.
 
-La gestión de los datos sigue la estructura definida en el proyecto, separando entidades, DAOs, fuentes de datos y repositorios.
+La URI de evidencia apunta a un recurso accesible por el dispositivo, no a un archivo compartido en PostgreSQL. No se declara sincronización offline de adjuntos.
 
-## 1.1 Entidades
+## 2. Persistencia del backend
 
-Las entidades representan las tablas utilizadas para almacenar la información local.
+| Servicio | Proyecto / esquema | Tabla | Migración |
+|---|---|---|---|
+| Parking | Proyecto Parking, `public` | `parkings` | V1 `create_parkings` |
+| Parking | Proyecto Parking, `public` | `parking_equipment` | V2 `create_equipment` |
+| Incidents | Proyecto Incidents | `incidents` | V1 `create_incidents` |
+| Maintenance | Proyecto Parking, `maintenance` | `scheduled_maintenance` | V1 `create_scheduled_maintenance` |
 
-| **Entidad**      | **Responsabilidad**                                          |
-| ---------------- | ------------------------------------------------------------ |
-| `UserEntity`     | Almacenar información local de usuarios.                     |
-| `IncidentEntity` | Representar los incidentes registrados.                      |
-| `ParkingEntity`  | Representar los estacionamientos.                            |
-| `ServiceEntity`  | Representar los servicios asociados al contexto operacional. |
+Cada servicio gestiona sus entidades mediante JPA y migraciones Flyway; `ddl-auto=validate` verifica el contrato ORM. BFF no tiene repositorios de datos de negocio. No modificar una migración ya aplicada sin analizar checksum y procedimiento de migración posterior.
 
-Los campos, claves primarias y relaciones deben documentarse a partir de las declaraciones reales de cada entidad.
+### 2.1 Tablas remotas
 
-**Por qué existe:** Room necesita una clase anotada para saber cómo crear y leer la tabla SQL. `@Entity(tableName = "parkings")` le dice "crea una tabla llamada `parkings`" y cada propiedad se vuelve una columna. `@PrimaryKey(autoGenerate = true)` delega en SQLite la generación del `id`, para no tener que inventarlo a mano.
+**`parkings`**: ID generado, `name`, `address`, `commune`, `total_spaces`, `free_spaces`, `is_active`, `revision`, `updated_at`. Restricciones de nombre y capacidad (0 <= libres <= total).
 
-**Por qué no es lo mismo que `Parking` (domain):** porque si mañana cambias un detalle de la tabla (por ejemplo, agregar una columna interna de auditoría), no quieres que ese detalle "se filtre" al resto de la app. `ParkingEntity` es la representación de la fila en SQLite; `Parking` es el concepto de negocio.
+**`parking_equipment`**: ID generado, `parking_id` FK a `parkings` con DELETE RESTRICT, `name`, `type`, `detail`, `status`, `problem`, `retired`, `revision`, `updated_at`. Índice `(parking_id, retired)`. El retiro es lógico; la FK impide borrar un parking mientras conserva equipos vinculados. RLS habilitado y revocación de acceso a roles `anon`, `authenticated` en V2.
 
-Representa la estructura de la tabla `parkings` en SQLite:
+**`incidents`**: ID, `ticket_code` único, `parking_id`, `service_id`, `reporter_name`, `failure_type`, `description`, `status`, `reported_at`, `is_resolved`, `resolved_by_name`, `resolution_description`, `resolved_at`, `revision`. Índices por estacionamiento, equipo y fecha. Los IDs de Parking se validan por HTTP; no hay FK distribuida. No se almacenan archivos ni URI de Android. La revisión interna JPA no se expone en `IncidentDto`.
 
-```kotlin
-package com.example.appsaba.data.local.entity
+**`maintenance.scheduled_maintenance`**: ID, `parking_id`, `equipment_id`, `equipment_name`, `client_key` único, `previous_id` único y FK a la misma tabla (RESTRICT), `title`, `notes`, `scheduled_date`, `interval_days`, `status`, `archived`, `revision`, `updated_at`. Índice por estacionamiento, equipo y fecha. Check de estados, intervalo 0–365, archivo solo cancelado y título no vacío. Los IDs de equipos y estacionamientos se validan por HTTP; se conserva el nombre histórico. La recurrencia crea un sucesor enlazado a la ocurrencia anterior.
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
+### 2.2 Separación del esquema Maintenance
 
-@Entity(tableName = "parkings")
-data class ParkingEntity(
-    @PrimaryKey(autoGenerate = true)
-    val id: Long = 0L,
-    val name: String,
-    val address: String,
-    val commune: String = "",
-    val totalSpaces: Int = 0,
-    val freeSpaces: Int = 0,
-    val isActive: Boolean = true
-)
+En el proyecto Parking se creó `maintenance` con rol `saba_maintenance` de LOGIN y privilegios de uso/creación en ese esquema. Se configura `search_path` y Flyway guarda su historial en `maintenance.flyway_schema_history`; no modifica el historial de Parking. V1 habilita RLS y revoca acceso público, anon y authenticated. El script `springboot/maintenance/setup_supabase.sql` debe ejecutarse una sola vez por un administrador autorizado; verificar privilegios efectivos y asignar una contraseña fuera de Git.
+
+La creación de Maintenance fue validada en EC2 el 11 de diciembre de 2026: conexión Hikari, aplicación de V1 y Hibernate inicializado. La comprobación no implica que se haya realizado una auditoría de todos los privilegios del proyecto.
+
+### 2.3 Diagnóstico no destructivo
+
+```sql
+SELECT version, description, success
+FROM maintenance.flyway_schema_history;
+
+SELECT table_schema, table_name
+FROM information_schema.tables
+WHERE table_schema = 'maintenance';
 ```
 
-
-## 1.2 Data Access Objects (DAO)
-
-Los DAOs proporcionan los métodos necesarios para interactuar con SQLite mediante Room.
-
-Los archivos correspondientes son:
-
-- UserDao.kt
-- IncidentDao.kt
-- ParkingDao.kt
-- ServiceDao.kt
-
-Estos componentes encapsulan las consultas y operaciones de acceso a los datos.
-
-**Por qué existe:** el DAO (*Data Access Object*) es el único lugar del proyecto donde se escribe SQL. Room genera automáticamente la implementación de esta interfaz a partir de las anotaciones (`@Query`, `@Insert`, `@Query` para `DELETE`), así que nunca escribes el código que ejecuta esas consultas, solo la firma.
-
-**Qué sentido tiene:** que `observeAll()` devuelva `Flow<List<ParkingEntity>>` (en vez de una lista simple) significa que Room **emite un nuevo valor automáticamente cada vez que la tabla cambia**. Eso es lo que permite que, más adelante, el ViewModel "escuche" la tabla y la UI se actualice sola sin tener que refrescar manualmente.
-
-**¿Qué es `Flow` exactamente?** Es un flujo de datos asíncrono de Kotlin: en vez de pedir un valor una sola vez (como hace una función `suspend fun observe(): List<Parking>`), un `Flow` representa **una secuencia de valores en el tiempo** a la que alguien se "suscribe" con `.collect { ... }`. Pensarlo como una especie de "radio" al que te sintonizas: no pides un dato puntual, sino que te quedas escuchando y te avisan cada vez que hay uno nuevo.
-
-Aplicado a `observeAll(): Flow<List<ParkingEntity>>`:
-- Es un flujo **frío** (*cold*): no hace nada hasta que alguien lo colecciona
-- Room se encarga de **emitir una nueva lista completa cada vez que la tabla `parkings` cambia** (un `INSERT` o `DELETE`), sin que nadie tenga que pedirlo explícitamente ni volver a ejecutar la consulta a mano.
-- Se cancela solo: cuando el que está coleccionando desaparece (por ejemplo, la pantalla se cierra y `viewModelScope` se cancela), Room deja de emitir y libera los recursos.
-- Es la base de que toda la cadena Room → Repository → ViewModel → Compose sea **reactiva**: un cambio en SQLite se propaga solo hasta la UI, sin botones de "refrescar" ni *polling*.
-
-Define las operaciones de base de datos. Retorna `Flow` para observación reactiva:
-
-```kotlin
-package com.example.appsaba.data.local
-
-import androidx.room.Dao
-import androidx.room.Delete
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
-import androidx.room.Query
-import androidx.room.Update
-import com.example.appsaba.data.local.entity.ParkingEntity
-import kotlinx.coroutines.flow.Flow
-
-@Dao
-interface ParkingDao {
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insert(parking: ParkingEntity): Long
-
-    @Update
-    suspend fun update(parking: ParkingEntity): Int
-
-    @Delete
-    suspend fun delete(parking: ParkingEntity): Int
-
-    @Query("SELECT * FROM parkings ORDER BY name COLLATE NOCASE ASC")
-    fun observeAll(): Flow<List<ParkingEntity>>
-
-    @Query("SELECT * FROM parkings WHERE isActive = 1 ORDER BY name COLLATE NOCASE ASC")
-    fun observeActive(): Flow<List<ParkingEntity>>
-
-    @Query("SELECT * FROM parkings WHERE id = :parkingId LIMIT 1")
-    suspend fun getById(parkingId: Long): ParkingEntity?
-}
-```
-
-## 1.3 Repositorios y fuentes de datos
-
-La aplicación separa las operaciones de almacenamiento de la lógica de presentación.
-
-Por ejemplo, el acceso a los incidentes sigue la siguiente estructura:
-
-```
-IncidentViewModel → IncidentRepository → IncidentRepositoryImpl → IncidentLocalDataSource → IncidentDao → Room
-```
-
-De esta manera, la interfaz no necesita acceder directamente a la base de datos.
-
-La integración posterior con fuentes remotas deberá respetar esta misma separación de responsabilidades.
-
-### 1.3.1 AppDatabase.kt
-**Por qué existe:** es el punto único de acceso a la base de datos física. `@Database(entities = [...], version = 1)` le dice a Room qué tablas debe crear y en qué versión de esquema está la base; `abstract fun parkingDao()` expone el DAO para que Hilt pueda inyectarlo en otros lugares. Solo debe existir **una instancia** de esta clase en toda la app (por eso más adelante se inyecta como `@Singleton`).
-
-```kotlin
-package com.example.appsaba.data.local
-
-import android.content.Context
-import androidx.room.Database
-import androidx.room.Room
-import androidx.room.RoomDatabase
-import com.example.appsaba.data.local.entity.*
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
-
-@Database(
-    entities = [
-        UserEntity::class,
-        ParkingEntity::class,
-        ServiceEntity::class,
-        IncidentEntity::class
-    ],
-    version = 2,
-    exportSchema = false // MVP: pendiente configurar exportacion y migraciones versionadas
-)
-```
-
-### 1.3.2 ParkingLocalDataSource.kt
-**¿Por qué existe si ya tenemos el DAO?** Esta es la pregunta obligada, porque en este proyecto `ParkingLocalDataSourceImpl` solo **delega 1:1** cada método al `ParkingDao` — no agrega ninguna lógica propia. La razón de que exista igual no es técnica sino de **desacoplamiento de capas**:
-
-- El `ParkingDao` es una interfaz de **Room**: sus tipos, anotaciones (`@Dao`, `@Query`, `@Insert`) y semántica solo tienen sentido porque Room las entiende. Si el `Repository` inyectara el DAO directamente, quedaría atado a Room.
-- El `ParkingLocalDataSource` es una interfaz **neutral**: dice "la fuente de datos local sabe `getById()`, `insert()`, etc.", sin mencionar Room para nada. La implementación (`ParkingLocalDataSourceImpl`) es la *única* clase que conoce al DAO; todo lo demás (Repository, ViewModel, UI) ni se entera de que existe.
-- En pruebas, se puede reemplazar `ParkingLocalDataSource` por una implementación falsa sin tocar Room ni el dispositivo, al testear el Repository o el ViewModel de forma aislada.
-- Si el día de mañana cambias Room por otra librería de persistencia, o agregas una segunda fuente local (por ejemplo, un cache en memoria), el cambio queda contenido en esta capa: el Repository no se entera.
-
-**Siendo honestos:** en un proyecto de este tamaño, con un solo DAO y sin planes de cambiar de librería, esta capa hoy es principalmente *boilerplate* — no evita ningún bug ni agrega comportamiento. Es una decisión de **Clean Architecture por consistencia y escalabilidad a futuro**, no una necesidad técnica inmediata. Si el proyecto fuera a quedarse siempre así de simple, se podría inyectar el `ParkingDao` directamente en el Repository sin perder nada hoy; la ventaja de mantener el `DataSource` aparece recién cuando el proyecto crece (más fuentes de datos, más pruebas, cambios de librería).
-
-Abstrae las llamadas directas al DAO:
-
-```kotlin
-package com.example.appsaba.data.local.datasource
-
-import com.example.appsaba.data.local.entity.ParkingEntity
-import com.example.appsaba.data.local.ParkingDao
-import javax.inject.Inject
-import kotlinx.coroutines.flow.Flow
-
-interface ParkingLocalDataSource {
-    fun observeAll(): Flow<List<ParkingEntity>>
-    fun observeActive(): Flow<List<ParkingEntity>>
-    suspend fun getById(parkingId: Long): ParkingEntity?
-    suspend fun insert(parking: ParkingEntity): Long
-    suspend fun update(parking: ParkingEntity): Int
-    suspend fun delete(parking: ParkingEntity): Int
-}
-
-class ParkingLocalDataSourceImpl @Inject constructor(
-    private val dao: ParkingDao
-) : ParkingLocalDataSource {
-    override fun observeAll() = dao.observeAll()
-    override fun observeActive() = dao.observeActive()
-    override suspend fun getById(parkingId: Long) = dao.getById(parkingId)
-    override suspend fun insert(parking: ParkingEntity) = dao.insert(parking)
-    override suspend fun update(parking: ParkingEntity) = dao.update(parking)
-    override suspend fun delete(parking: ParkingEntity) = dao.delete(parking)
-}
-
-```
-
-# 2. Diseño inicial de persistencia backend
-
-> La utilización de Supabase PostgreSQL separado por servicio se documenta como despliegue realizado en [DEPLOYMENT.md](DEPLOYMENT.md); no se confirma aquí la implementación de Flyway.
-
-## 2.1 Persistencia y migraciones en el backend
-
-Para la persistencia del backend de SABA se propone utilizar:
-
-- **PostgreSQL**, con una base de datos o esquema de propiedad exclusiva para cada microservicio.
-- **Spring Data JPA**, mediante entidades `@Entity` y repositorios `JpaRepository`.
-- **Flyway**, para migraciones SQL versionadas y repetibles en diferentes entornos.
-- Validaciones de campos mediante **Jakarta Bean Validation**, donde corresponda.
-
-Como ejemplo del diseño propuesto para SABA, `IncidentRepository` extendería `JpaRepository<IncidentEntity, Long>`, y `IncidentServiceImpl` realizaría conversiones entre `IncidentEntity` e `IncidentDto`. Se contempla configurar Flyway y la validación del esquema JPA; su implementación debe verificarse.
-
-**Diferencia clave con Room:** PostgreSQL almacena los datos remotos compartidos. Room/SQLite conserva registros locales y caché en el dispositivo. Los IDs SQLite (`Parking.id`) y los IDs remotos (`Parking.remoteId`) no se deben mezclar. El proyecto Android ya distingue esas identidades y almacena metadatos como `revision` y `lastSyncedAt`.
-
-No se utilizarán claves foráneas entre bases de datos de microservicios; la consistencia de referencias remotas se definirá mediante contratos y reglas de negocio.
+El resultado esperado tras el despliegue es V1 exitosa y la tabla de mantenimientos. Consultar el proyecto correspondiente para `parkings` y `incidents`. No ejecutar `DROP`, limpiar Flyway ni modificar datos reales como parte de la defensa. Véase [DEPLOYMENT.md](DEPLOYMENT.md) y [DATA_FLOW.md](DATA_FLOW.md).

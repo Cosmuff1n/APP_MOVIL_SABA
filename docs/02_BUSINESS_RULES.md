@@ -1,50 +1,43 @@
 # SABA: Reglas de negocio y validaciones
 
-- [SABA: Reglas de negocio y validaciones](#saba-reglas-de-negocio-y-validaciones)
-- [1. Reglas funcionales](#1-reglas-funcionales)
-- [2. Validación entre microservicios — propuesta original](#2-validación-entre-microservicios--propuesta-original)
-  - [2.1 Caso de uso de comunicación entre microservicios](#21-caso-de-uso-de-comunicación-entre-microservicios)
+## 1. Reglas funcionales de la versión 3.0.0
 
+| ID | Regla |
+|---|---|
+| RN-01 | Operaciones remotas requieren access token válido y un grupo funcional reconocido único. |
+| RN-02 | Distinguir plazas disponibles de salud de equipos; estados de equipo `operativo`, `degradado`, `fuera-servicio`. |
+| RN-03 | Incidencia requiere parking y equipo remotos positivos; validar pertenencia en Parking al registrar. |
+| RN-04 | Ticket único; conservar fecha y descripción del incidente. Evidencia multimedia compartida no implementada. |
+| RN-05 | Resolución requiere datos de resolución; registro resuelto no se edita ni reabre. |
+| RN-06 | Guías apoyan diagnóstico inicial; no sustituyen protocolos autorizados. |
+| RN-07 | Contacto de soporte mediante marcador; número y procedimientos de demostración requieren validación empresarial. |
+| RN-08 | Mantenimiento exige equipo activo, título, fecha válida e intervalo de 0–365 días. |
+| RN-09 | Informar fallos controlados; no devolver éxito ficticio ni borrar caché ante consulta fallida. |
+| RN-10 | Permisos por operación en BFF y servicio; ADMIN gestiona parking/equipos, trabajadores gestionan incidencias. |
+| RN-11 | Revisiones remotas en Parking, equipos y Maintenance; `If-Match` para retiros, borrado y transiciones. |
+| RN-12 | Separar IDs locales y remotos; reconciliar caché de Parking sin confundir datos locales. |
+| RN-13 | No existe DELETE de incidencias; retiro de equipo y archivo de mantenimiento son lógicos. |
+| RN-14 | URI local no equivale a almacenamiento remoto de evidencia. |
+| RN-15 | Plazas libres y capacidad no negativas; libres no supera capacidad. |
+| RN-16 | Maintenance usa `clientKey` UUID único para alta; repetir solicitud equivalente devuelve registro existente, reutilizar con datos distintos genera conflicto. |
 
-> Consolidación editorial de las reglas y validaciones del informe. Los identificadores RN de esta página sirven para organizar la documentación; no representan reglas nuevas aprobadas. Las restricciones propuestas y las decisiones abiertas se distinguen de las verificaciones realizadas.
+## 2. Validación entre microservicios
 
-# 1. Reglas funcionales
+Al registrar una incidencia, `IncidentServiceImpl` utiliza el cliente HTTP de Parking para comprobar que el equipo pertenece al estacionamiento. Maintenance consulta el catálogo activo al programar/editar/iniciar y al gestionar la recurrencia. Si el catálogo no está disponible, el servicio no debe asumir que el equipo es válido. Los IDs son referencias remotas y no FK entre bases; no hay transacción distribuida. Los equipos retirados no se usan para nuevas programaciones.
 
-| ID | Regla o validación | Origen / condición |
-| --- | --- | --- |
-| RN-01 | Acceder a pantallas protegidas solo con una sesión válida; informar fallos de autenticación. | HU-13 |
-| RN-02 | Distinguir estados disponible, degradado y fuera de servicio; identificar estacionamientos afectados. | HU-01, HU-02, RF-01 a RF-04 |
-| RN-03 | Asociar incidentes a un estacionamiento y servicio afectados; validar campos obligatorios y evitar registros insuficientes. | HU-03, RF-05 a RF-07. |
-| RN-04 | Registrar actividades, evidencia y cambios de estado; conservar trazabilidad, responsable y fecha. | HU-04, HU-08, HU-09, RF-08 a RF-11, RNF-16 a RNF-18. |
-| RN-05 | Validar la resolución de un incidente y registrar evidencia; decidir estados y permisos de cierre. | HU-09, RF-11. |
-| RN-06 | Facilitar procedimientos por servicio o problema, diferenciando diagnóstico inicial de acciones que requieren personal autorizado. | HU-05, RF-12 a RF-15. |
-| RN-07 | Identificar canal de escalamiento y distinguir soporte interno y proveedores externos. | HU-06, RF-16 a RF-19. |
-| RN-08 | Validar equipo, fecha y campos obligatorios de una mantención; conservar historial y evidencia. | HU-07, HU-12, RF-24 a RF-28. |
-| RN-09 | Mostrar errores de almacenamiento o comunicación y no devolver un éxito ficticio. |
-| RN-10 | Autorizar por roles, permisos y recurso; rechazar tokens inválidos o sin permisos. | RNF-01 a RNF-04. |
-| RN-11 | Comprobar la revisión en modificaciones y eliminaciones remotas para evitar pérdida de cambios. |
-| RN-12 | Mantener las identidades locales y remotas diferenciadas; actualizar la caché según la política de sincronización. |
-| RN-13 | Decidir la política de eliminación de incidentes según requisitos de auditoría, sin asumir borrado físico. |
-| RN-14 | Definir mecanismo remoto de almacenamiento para evidencias; una URI local no basta para compartir archivos. |
+## 3. Ciclo de mantenimiento programado
 
-# 2. Validación entre microservicios — propuesta original
+| Origen | Acción | Destino | Roles |
+|---|---|---|---|
+| — | Crear | PENDING | ADMIN, PARKING_LEADER |
+| PENDING | Editar | PENDING | ADMIN, PARKING_LEADER |
+| PENDING | Iniciar | IN_PROGRESS | ADMIN, PARKING_LEADER, MAINTENANCE_TEAM |
+| PENDING / IN_PROGRESS | Cancelar | CANCELLED | ADMIN, PARKING_LEADER |
+| IN_PROGRESS | Completar | COMPLETED | ADMIN, PARKING_LEADER, MAINTENANCE_TEAM |
+| PENDING / CANCELLED | Archivar | CANCELLED + archived | ADMIN |
 
-## 2.1 Caso de uso de comunicación entre microservicios
+COMPLETED y CANCELLED son estados terminales para transiciones ordinarias. Archivo no es borrado físico; la operación solo permite pendientes o cancelados. Completar una tarea con intervalo positivo y equipo activo genera la siguiente ocurrencia, tomando la fecha originalmente planificada y saltando períodos ya vencidos; intervalo 0 no genera sucesor. La regla se ejecuta al completar, no mediante un cron automático. `previousId` enlaza las ocurrencias y es único. El cálculo usa la zona de negocio del servicio.
 
-Al registrar una incidencia referida al estacionamiento `15`, el servicio de Incidencias puede necesitar confirmar que ese estacionamiento existe.
+## 4. Validaciones de entrada y errores
 
-1. `IncidentController` recibe la solicitud de registro.
-2. `IncidentServiceImpl` valida los campos y solicita la comprobación a `ParkingClient`.
-3. `ParkingClientImpl` consulta al MS Estacionamientos con `RestClient`.
-4. Si el estacionamiento es válido, Incidencias guarda el registro en **su propia base de datos**.
-5. Si no existe o la consulta falla, devuelve un error controlado; no se guarda silenciosamente una incidencia inconsistente.
-
-Esta consulta es **una regla de negocio propuesta**, pendiente de confirmación. No se implementará una consulta entre servicios en cada operación si no aporta una validación o información necesaria. También deberán evitarse dependencias circulares entre servicios.
-
-**Importante:** al estar los datos en bases separadas, no habrá una clave foránea SQL entre ambas bases. La referencia `parkingId` se verificará mediante la lógica del servicio, y habrá que definir el tratamiento de estacionamientos eliminados o desactivados.
-
-**Referencias:** 
-- [Requerimientos](01_SCOPE_AND_REQUIREMENTS.md) 
-- [Casos de uso](03_USE_CASES_AND_FLOWS.md) 
-- [API](API_ENDPOINTS.md) 
-- [Seguridad](SECURITY.md).
+Los DTO validan estructura y longitud; los ServiceImpl validan relaciones, permisos de operación (junto a Spring Security), fechas, estados y conflictos. La UI valida para dar feedback antes de enviar, pero el backend vuelve a validar. Ver [API_ENDPOINTS.md](API_ENDPOINTS.md) para campos, límites y códigos, y [SECURITY.md](SECURITY.md) para matriz RBAC. Los conflictos 409 requieren refrescar el recurso, no sobrescribir a ciegas. La validación de revisión no supone control optimista expuesto en todos los contratos (Incidents no expone revisión HTTP).

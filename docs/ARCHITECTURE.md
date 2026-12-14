@@ -211,6 +211,7 @@ El uso de BFF y Clients es una **decisión de diseño propuesta para SABA**. Se 
 | --- | --- | --- | --- |
 | `parking` | Gestionar estacionamientos compartidos, sus características y su estado de activación. | Base de datos propia del servicio. | Proyecto Spring Boot creado; CRUD y persistencia por implementar/verificar. |
 | `incidents` | Registrar, consultar y actualizar incidentes tecnológicos asociados a estacionamientos y servicios. | Base de datos propia del servicio. | Por desarrollar. |
+| `springboot/maintenance` | Planificación, recurrencia, transiciones y archivo | `maintenance.scheduled_maintenance` |
 | `bff` | Exponer a Android una API única y delegar solicitudes mediante Clients HTTP; eventualmente componer respuestas útiles para Home. | No requiere base de datos propia para actuar como BFF. | Por desarrollar. |
 
 El primer objetivo será desarrollar **Estacionamientos** porque Android ya dispone de un contrato Retrofit remoto para ese recurso. **Incidencias** y **BFF** se incorporarán después de verificar el primer CRUD.
@@ -231,19 +232,19 @@ SABA ANDROID (arquitectura del capítulo 9; sin modificaciones estructurales)
                            [SQLite]             | HTTP + token
                                                 v
                                          [BFF SABA]
-                                    Controller -> Client
-                                       /           \
-                                      v             v
-                            [MS parking]       [MS incidents]
-                             Controller         Controller
-                                 |                  |
-                              Service              Service
-                                 |                  |
-                            ServiceImpl         ServiceImpl
-                                 |                  |
-                             Repository          Repository
-                                 |                  |
-                            [BD parking]        [BD incidents]
+                     -----------   Controller -> Client
+                   /                   /           \
+                  v                   v             v
+         [MS maintenance]    [MS parking]       [MS incidents]
+             Controller      Controller         Controller
+                 |               |                  |
+              Service         Service              Service
+                 |               |                  |
+            ServiceImpl     ServiceImpl         ServiceImpl
+                 |               |                  |
+             Repository      Repository          Repository
+                      \         |                  |
+                           [BD parking]        [BD incidents]
 
 
 Interacción interna *solo cuando una operación lo justifique*:
@@ -260,7 +261,7 @@ El BFF **no sustituye** la lógica de negocio del Service ni la persistencia de 
 
 ## 3.4 Estructura prevista de carpetas
 
-El backend se mantendrá **separado de `app/` y de los paquetes `com.example.appsaba`**. Se respetará la carpeta de trabajo `springboot/parking` que ya se inició; la siguiente estructura muestra el **objetivo organizacional**, no archivos verificados como existentes.
+El backend se mantendrá **separado de `app/` y de los paquetes `com.example.appsaba`**.
 
 ```text
 APP_MOVIL_SABA/
@@ -298,6 +299,28 @@ APP_MOVIL_SABA/
     │       │   └── IncidentEntity.java
     │       ├── dto/
     │       │   └── IncidentDto.java
+    │       ├── client/
+    │       │   ├── ParkingClient.java
+    │       │   └── ParkingClientImpl.java
+    │       ├── exception/
+    │       └── config/
+    │
+    ├── maintenance/                                      # Proyecto Gradle independiente
+    │   └── src/main/java/<paquete_del_proyecto>/
+    │       ├── controller/
+    │       │   └── ScheduledMaintenanceController.java
+    │       ├── service/
+    │       │   └── ScheduledMaintenanceService.java
+    │       ├── serviceimpl/
+    │       │   └── ScheduledMaintenanceServiceImpl.java
+    │       │   └── MaintenanceRules.java      
+    │       ├── repository/
+    │       │   └── ScheduledMaintenanceRepository.java
+    │       ├── model/
+    │       │   └── ScheduledMaintenanceEntity.java
+    │       ├── dto/
+    │       │   ├── MaintenanceDto.java
+    │       │   └── MaintenanceRequest.java    
     │       ├── client/
     │       │   ├── ParkingClient.java
     │       │   └── ParkingClientImpl.java

@@ -1,126 +1,117 @@
 # SABA: Contratos API y endpoints
 
-- [SABA: Contratos API y endpoints](#saba-contratos-api-y-endpoints)
-  - [Lectura del contrato](#lectura-del-contrato)
-- [1. Contratos públicos y flujos de ejemplo](#1-contratos-públicos-y-flujos-de-ejemplo)
-    - [Ejemplo A: consultar estacionamientos](#ejemplo-a-consultar-estacionamientos)
-    - [Ejemplo B: crear un estacionamiento](#ejemplo-b-crear-un-estacionamiento)
-- [2. Contratos anteriores y propuestos (referencia histórica)](#2-contratos-anteriores-y-propuestos-referencia-histórica)
-  - [2.1 Contrato de Estacionamientos: compatibilidad con Android](#21-contrato-de-estacionamientos-compatibilidad-con-android)
-  - [2.2 Contrato inicial propuesto para Incidencias](#22-contrato-inicial-propuesto-para-incidencias)
-  - [2.3 Errores, contratos y observabilidad](#23-errores-contratos-y-observabilidad)
-
-
 ## Lectura del contrato
 
-# 1. Contratos públicos y flujos de ejemplo
+Rutas verificadas en los controladores de BFF y servicios del proyecto base de diciembre, más los parches 08 y 10A (sin cambios de API). Acceso desde Android: `BFF_API_BASE_URL` HTTPS. Todos los endpoints de negocio requieren `Authorization: Bearer <access_token>`. JSON para cuerpos de POST/PUT/PATCH. `id`, `parkingId`, `serviceId` en rutas son IDs remotos, nunca claves Room. Para permisos consultar [SECURITY.md](SECURITY.md).
 
-La única dirección que debe conocer Android para Parking e Incidents es:
+## 1. Parking (8081)
 
-```properties
-BFF_API_BASE_URL=https://52-54-22-213.sslip.io/
+| Método | Ruta | Operación | Datos |
+|---|---|---|---|
+| GET | `/api/parking` | Listar | — |
+| GET | `/api/parking/{id}` | Detalle | — |
+| POST | `/api/parking` | Crear | `name`, `address`, `commune`, `totalSpaces`, `freeSpaces`, `isActive` |
+| PATCH | `/api/parking/{id}` | Editar | `revision` + uno o más campos editables |
+| DELETE | `/api/parking/{id}` | Eliminar | Encabezado `If-Match: <revision>` |
+
+`ParkingDto`: `id`, `name`, `address`, `commune`, `totalSpaces`, `freeSpaces`, `isActive`, `revision`, `updatedAt`, `status`. POST no admite identidad, revisión, fecha o estado del servidor. Capacidad y plazas libres no negativas; plazas libres <= capacidad. Nombre obligatorio (máx. 150), dirección máx. 255, comuna máx. 120. La eliminación puede fallar por restricciones de integridad de equipos.
+
+Ejemplo de POST (datos ficticios):
+
+```json
+{"name":"Parking de prueba","address":"Dirección de prueba","commune":"Santiago","totalSpaces":100,"freeSpaces":80,"isActive":true}
 ```
 
-Esta variable corresponde al entorno de **compilación Android**; es distinta de los archivos privados `deploy/*.env` de los contenedores. La barra final `/` forma parte de la URL base utilizada por Retrofit.
+Ejemplo de PATCH (usar la revisión devuelta por GET):
 
-| Método | Ruta pública validada | Resultado observado |
-| --- | --- | --- |
-| `GET` | `/api/parking` | `401` sin token; `200` con token de Cognito en Postman |
-| `GET` | `/api/incidents` | `401` sin token; `200` con token de Cognito en Postman |
+```json
+{"revision":0,"freeSpaces":75}
+```
 
-La ruta pública de estacionamientos es **`/api/parking` (singular)**. No se debe cambiar arbitrariamente por `/api/parkings` al escribir el cliente o configurar el proxy. No se documentan como verificados todos los verbos CRUD ni adjuntos de Incidents: para eso se necesitan pruebas específicas.
+## 2. Equipos — Parking
 
-### Ejemplo A: consultar estacionamientos
+Base: `/api/parking/{parkingId}/services`.
 
-1. El usuario solicita actualizar estacionamientos en la interfaz Android.
-2. `ViewModel → Repository → RepositoryImpl → RemoteDataSource/Retrofit` invoca `GET /api/parking` con el token Cognito.
-3. Caddy recibe la conexión TLS y entrega la petición al BFF.
-4. El BFF valida la autorización y utiliza el cliente RestClient para consultar Parking por la red `saba`.
-5. Parking ejecuta `Controller → Service → ServiceImpl → Repository JPA`, obtiene datos desde su PostgreSQL y devuelve DTO JSON; Android procesa la respuesta y aplica su política de caché Room.
+| Método | Sufijo | Operación |
+|---|---|---|
+| GET | ninguno | Listar equipos no retirados |
+| GET | `/{serviceId}` | Detalle |
+| POST | ninguno | Crear equipo |
+| PUT | `/{serviceId}` | Actualizar equipo con `revision` |
+| DELETE | `/{serviceId}` | Retiro lógico con `If-Match` |
 
-### Ejemplo B: crear un estacionamiento
+`EquipmentRequest`: `name` (150), `type` (100), `detail` (500), `status`, `problem` (500), `revision` solo en actualización. Nombre, tipo y estado obligatorios. Estados: `operativo`, `degradado`, `fuera-servicio`. Respuesta `EquipmentDto` agrega `id`, `parkingId`, `updatedAt`, `revision`. El retiro oculta el equipo del catálogo activo y conserva referencias históricas.
 
-1. Android solicita crear un estacionamiento mediante su flujo de repositorio y Retrofit.
-2. La solicitud autenticada pasa por HTTPS/Caddy al BFF y de allí al microservicio Parking.
-3. Parking valida y aplica las reglas de negocio en `ServiceImpl` y persiste mediante Repository JPA en su propia base remota.
-4. La respuesta vuelve por Parking → BFF → Caddy → Android.
-5. Android actualiza la interfaz y los datos locales según su implementación. La creación remota fue observada funcionando en el teléfono; la validación adicional independiente en Supabase sigue recomendada.
+```json
+{"name":"Barrera entrada","type":"barriers","detail":"Acceso principal","status":"operativo"}
+```
 
-**Importante:** apagar EC2 deja temporalmente sin acceso las operaciones remotas; si Android permite ver algún registro sin conexión, corresponde a Room y no implica que el BFF siga disponible.
+## 3. Incidents (8082)
 
-# 2. Contratos anteriores y propuestos (referencia histórica)
+| Método | Ruta | Operación |
+|---|---|---|
+| GET | `/api/incidents` | Listar; filtros opcionales `parkingId`, `serviceId` |
+| GET | `/api/incidents/{id}` | Detalle |
+| POST | `/api/incidents` | Registrar |
+| PUT | `/api/incidents/{id}` | Editar o resolver |
 
-## 2.1 Contrato de Estacionamientos: compatibilidad con Android
+`IncidentDto`: `id`, `ticketCode`, `parkingId`, `serviceId`, `reporterName`, `failureType`, `description`, `status`, `reportedAt`, `isResolved`, `resolvedByName`, `resolutionDescription`, `resolvedAt`. No incluye IDs Room, URI de evidencia ni revisión en el contrato HTTP. El servidor asigna ID y fechas; el ticket es único. POST requiere ticket, vínculos remotos válidos, tipo y descripción; valida el equipo contra Parking. PUT no cambia identidad, ticket, vínculos ni fechas; exige `failureType`, `description`, `status` e `isResolved`. Una incidencia resuelta no se vuelve a editar ni reabrir. Estado: `degradado` o `fuera-servicio`.
 
-El código actual de Android en `data/remote/apiservice/Ec2ParkingApiService.kt` define **estas rutas y métodos**, que deben preservarse en la interfaz pública del BFF salvo que se actualicen coordinadamente ambos extremos:
+POST de ejemplo (reemplazar IDs por los del catálogo remoto):
 
-| Método HTTP | Ruta pública esperada | Contrato actual |
-| --- | --- | --- |
-| `GET` | `/api/parkings` | Devuelve `List<Ec2ParkingDto>`. |
-| `POST` | `/api/parkings` | Recibe `Ec2ParkingCreateDto`; devuelve `Ec2ParkingDto`. |
-| `PATCH` | `/api/parkings/{id}` | Recibe `Ec2ParkingPatchDto` con `revision` y cambios opcionales; devuelve `Ec2ParkingDto`. |
-| `DELETE` | `/api/parkings/{id}` | Envía `If-Match` con la revisión; recibe una respuesta HTTP sin cuerpo obligatorio. |
+```json
+{"ticketCode":"DEMO-001","parkingId":1,"serviceId":2,"reporterName":"Operador de prueba","failureType":"Falla de barrera","description":"No responde a la apertura","status":"fuera-servicio"}
+```
 
-En todas esas llamadas Android envía `Authorization: Bearer <access_token>`.
+PUT de resolución:
 
-**Campos observados del DTO de respuesta (`Ec2ParkingDto`):** `id`, `name`, `address`, `commune`, `totalSpaces`, `freeSpaces`, `isActive`, `revision`, `updatedAt` y `status`.
+```json
+{"failureType":"Falla de barrera","description":"No responde a la apertura","status":"fuera-servicio","isResolved":true,"resolvedByName":"Técnico de prueba","resolutionDescription":"Se verificó la recuperación del equipo"}
+```
 
-**Cuerpo actual de creación:** `name`, `address`, `commune`, `totalSpaces`, `freeSpaces`, `isActive`.
+No existe DELETE de incidencias. Límites: ticket 60, nombres 150, tipo 120, descripción 240, resolución 300 caracteres. Los nombres declarados en el ticket no equivalen a auditoría de identidad inmutable.
 
-**Cuerpo actual de modificación:** `revision`, `name` (opcional), `isActive` (opcional).
+## 4. Maintenance (8083)
 
-**Ejemplo ilustrativo de modificación:**
+Base: `/api/parking/{parkingId}/maintenances`.
+
+| Método | Sufijo | Operación | Concurrencia |
+|---|---|---|---|
+| GET | ninguno | Listar | — |
+| GET | `/{id}` | Detalle | — |
+| POST | ninguno | Programar | `clientKey` UUID, sin revisión |
+| PUT | `/{id}` | Editar pendiente | `revision` en JSON, sin `clientKey` |
+| POST | `/{id}/start` | Iniciar | `If-Match` |
+| POST | `/{id}/complete` | Completar | `If-Match` |
+| POST | `/{id}/cancel` | Cancelar | `If-Match` |
+| DELETE | `/{id}` | Archivar pendiente/cancelado | `If-Match` |
+
+`MaintenanceRequest`: `serviceId`, `title` (máx. 150), `notes` (máx. 1000), `scheduledDate` ISO `AAAA-MM-DD` (2000–2100), `intervalDays` (0–365), `clientKey` (UUID para alta), `revision` (edición). `0` significa tarea única. Respuesta `MaintenanceDto`: `id`, `parkingId`, `serviceId`, `equipmentName`, `title`, `notes`, `scheduledDate`, `intervalDays`, `status`, `revision`, `updatedAt`, `previousId`, `equipmentRetired`. El siguiente mantenimiento se crea al completar una tarea recurrente si el equipo sigue activo; omite períodos vencidos y mantiene el anclaje al calendario original.
+
+```json
+{"serviceId":2,"title":"Revisión preventiva","notes":"Verificar sensores","scheduledDate":"2026-12-20","intervalDays":30,"clientKey":"1c6d3d0a-3e85-4a1d-8c0d-0beaaaba1a72"}
+```
+
+Ejemplo de transición (desde un entorno con token válido; usar ID y revisión actuales):
 
 ```http
-PATCH /api/parkings/15
+POST /api/parking/1/maintenances/3/start
 Authorization: Bearer <access_token>
-Content-Type: application/json
-
-{"revision": 2, "name": "Estacionamiento Central"}
+If-Match: 0
 ```
 
-El BFF podrá publicar `/api/parkings` y el microservicio interno utilizar `/parkings` o cualquier ruta explícitamente documentada. **No se deben confundir rutas públicas con internas.** La traducción entre ellas pertenecerá al Client del BFF.
+## 5. Respuestas y errores
 
-Para prevenir pérdidas de cambios, la actualización y eliminación deberán comprobar la revisión que recibe Android y responder con un conflicto controlado si el registro fue modificado por otro usuario. El código HTTP concreto y el formato de `updatedAt` deberán cerrarse con el contrato definitivo del backend.
+| Código | Interpretación |
+|---|---|
+| 200 | Consulta o modificación exitosa |
+| 201 | Creación, con `Location` en los controladores de negocio |
+| 204 | Eliminación/retiro/archivo sin cuerpo |
+| 400 | Datos, ruta o encabezado inválidos |
+| 401 | Token inválido o ausente |
+| 403 | Rol insuficiente |
+| 404 | Recurso inexistente |
+| 409 | Conflicto de revisión, integridad, ticket duplicado o transición inválida |
+| 503 | Dependencia HTTP no disponible (según manejador) |
 
-**Estado:** el contrato Retrofit Android existe; todavía no se ha demostrado que un microservicio Spring Boot y el BFF lo implementen.
-
-## 2.2 Contrato inicial propuesto para Incidencias
-
-El modelo de dominio Android `Incident.kt` contiene, entre otros, `ticketCode`, `parkingId`, `serviceId`, `reporterUserId`, `failureType`, `description`, `status`, `reportedAt`, datos de evidencia y campos de resolución. El microservicio no debe inventar significados alternativos para estas propiedades.
-
-| Método | Ruta pública propuesta | Responsabilidad |
-| --- | --- | --- |
-| `GET` | `/api/incidents` | Listar incidentes según permisos y filtros. |
-| `GET` | `/api/incidents/{id}` | Consultar detalle. |
-| `POST` | `/api/incidents` | Registrar una incidencia. |
-| `PUT` o `PATCH` | `/api/incidents/{id}` | Modificar datos o actualizar el estado. |
-| `DELETE` | `/api/incidents/{id}` | Eliminar **solo si** las reglas de trazabilidad lo permiten. |
-
-**Estas rutas todavía son propuestas.** Antes de codificarlas habrá que definir los DTO, estados permitidos, reglas de cierre, permisos, referencia al estacionamiento y comportamiento para evidencias.
-
-Una ruta `DELETE` puede resultar inadecuada para datos auditables: si es necesario conservar la trazabilidad, deberá decidirse entre borrado lógico, cancelación o eliminación restringida. Esa decisión será funcional, no un cambio automático de arquitectura.
-
-Las fotografías o vídeos que Android selecciona mediante URI local requieren un mecanismo de carga y almacenamiento remoto (archivo o almacenamiento de objetos); **no basta con guardar la URI local en PostgreSQL**.
-
-## 2.3 Errores, contratos y observabilidad
-
-Las respuestas deben ser coherentes en la cadena **Android → BFF → microservicio**:
-
-| Situación | Respuesta esperada como referencia |
-| --- | --- |
-| Solicitud válida de consulta | `200 OK` |
-| Recurso creado | `201 Created` |
-| Datos no válidos | `400 Bad Request` |
-| Token ausente o inválido | `401 Unauthorized` |
-| Usuario autenticado sin permisos | `403 Forbidden` |
-| Recurso inexistente | `404 Not Found` |
-| Conflicto de revisión | `409 Conflict` o `412 Precondition Failed`, según contrato |
-| Fallo inesperado del servicio | `500 Internal Server Error` |
-| Servicio dependiente no disponible | Error controlado de integración; no devolver éxito ficticio |
-
-Para el manejo de errores de SABA se utilizará el paquete `exception/`: excepciones específicas y un manejador global que devuelva respuestas comprensibles. **No se deben devolver trazas internas ni contraseñas en respuestas HTTP.**
-
-**Seguridad:** [SECURITY.md](SECURITY.md)
-
-**Validaciones y decisiones:** [02_BUSINESS_RULES.md](02_BUSINESS_RULES.md).
+No asumir que todos los servicios devuelven exactamente el mismo cuerpo de error. Ante 409, refrescar y revisar antes de reintentar. Las revisiones son valores del servidor; no incrementarlas arbitrariamente en el cliente. Ante fallo de red tras un POST, comprobar el resultado antes de repetirlo. Incidents usa código de ticket único; Maintenance ofrece idempotencia por `clientKey` para solicitudes equivalentes.

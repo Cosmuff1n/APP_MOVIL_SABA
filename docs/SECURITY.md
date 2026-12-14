@@ -1,88 +1,44 @@
 # SABA: Autenticación y seguridad
 
-- [SABA: Autenticación y seguridad](#saba-autenticación-y-seguridad)
-- [1. Autenticación y seguridad](#1-autenticación-y-seguridad)
-    - [Explicar el funcionamiento de Amazon Cognito, el inicio y cierre de sesión, y el tratamiento de credenciales y tokens.](#explicar-el-funcionamiento-de-amazon-cognito-el-inicio-y-cierre-de-sesión-y-el-tratamiento-de-credenciales-y-tokens)
-  - [1.1 Autenticación mediante Cognito](#11-autenticación-mediante-cognito)
-  - [1.2 Gestión de sesiones](#12-gestión-de-sesiones)
-  - [1.3 Consideraciones de seguridad](#13-consideraciones-de-seguridad)
-- [2. Amazon Cognito y seguridad del backend](#2-amazon-cognito-y-seguridad-del-backend)
-- [3. Configuración y seguridad: variables de entorno](#3-configuración-y-seguridad-variables-de-entorno)
-    - [Flujo de seguridad del access token](#flujo-de-seguridad-del-access-token)
+## 1. Autenticación Cognito
 
+Android utiliza AppAuth con OAuth 2.0 / OpenID Connect, Authorization Code + PKCE y un cliente público de Cognito (sin secreto embebido en el APK). El navegador realiza el login y la aplicación recibe el retorno mediante el URI configurado. El ID token aporta datos de identidad; las llamadas de negocio utilizan exclusivamente el access token en `Authorization: Bearer <access_token>`.
 
-# 1. Autenticación y seguridad
+La sesión y el perfil se representan en Android por el modelo de usuario y `AppRole`. Los datos decodificados en el cliente orientan la interfaz, pero no sustituyen la validación criptográfica del servidor. Al cerrar sesión se debe dejar de usar el token anterior; el cierre de sesión no elimina los datos remotos. No se promete revocación instantánea de todos los JWT ni persistencia indefinida de sesión.
 
-### Explicar el funcionamiento de Amazon Cognito, el inicio y cierre de sesión, y el tratamiento de credenciales y tokens.
+## 2. RBAC en BFF y microservicios
 
-SABA incorpora Amazon Cognito para gestionar la autenticación remota de los usuarios.
+Los `SecurityConfig` de BFF, Parking, Incidents y Maintenance protegen las rutas con Spring Security. El decoder valida firma, issuer y vigencia; `CognitoAccessTokenValidator` exige `token_use=access` y comprueba `client_id` cuando está configurado. `CognitoRoleConverter` solo reconoce los cuatro grupos funcionales; si no existe exactamente uno reconocido, no concede autoridades. Android devuelve `UNASSIGNED` en la misma situación. Los endpoints no autorizados se deniegan por defecto.
 
-## 1.1 Autenticación mediante Cognito
+| Operación remota | ADMIN | PARKING_LEADER | MAINTENANCE_TEAM | CUSTOMER |
+|---|:---:|:---:|:---:|:---:|
+| Consultar estacionamientos | Sí | Sí | Sí | Sí |
+| Crear, editar, eliminar estacionamientos | Sí | No | No | No |
+| Consultar equipos | Sí | Sí | Sí | No |
+| Crear, editar, retirar equipos | Sí | No | No | No |
+| Consultar, crear, editar/resolver incidencias | Sí | Sí | Sí | No |
+| Consultar mantenimientos | Sí | Sí | Sí | No |
+| Programar, editar, cancelar mantenimientos | Sí | Sí | No | No |
+| Iniciar y completar mantenimientos | Sí | Sí | Sí | No |
+| Archivar mantenimientos | Sí | No | No | No |
 
-La autenticación utiliza el flujo **Authorization Code con PKCE**, diseñado para permitir que una aplicación móvil autentique usuarios sin incluir un secreto de cliente dentro de la aplicación.
+`UNASSIGNED`: ninguna operación remota autorizada. La política refleja los `requestMatchers` del backend, no simplemente los botones de Android. No se ofrece un `DELETE` remoto de incidencias. No se presupone control individual por estacionamiento asignado ni registro de auditoría inmutable. La creación de cuentas/grupos se administra en Cognito, no mediante un CRUD público de usuarios.
 
-Entre sus componentes se encuentran:
+## 3. Configuración y protección de secretos
 
-| **Componente**                     | **Responsabilidad**                                     |
-| ---------------------------------- | ------------------------------------------------------- |
-| `CognitoAuthManager.kt`            | Gestionar las operaciones de autenticación con Cognito. |
-| `CognitoAuthResult.kt`             | Representar el resultado del proceso de autenticación.  |
-| `CognitoConfig.kt`                 | Centralizar la configuración de Cognito.                |
-| `CognitoLogoutRedirectActivity.kt` | Procesar la redirección asociada al cierre de sesión.   |
-| `JwtDecoder.kt`                    | Decodificar información de tokens JWT.                  |
+- Android: `.env` en raíz o variables de compilación; `BFF_API_BASE_URL`, `COGNITO_ISSUER`, `COGNITO_CLIENT_ID`, `COGNITO_REDIRECT_URI`, `COGNITO_LOGOUT_URI`, `COGNITO_SCOPES`. La configuración pública del cliente no constituye una contraseña.
+- Backend: `COGNITO_ISSUER_URI` y `COGNITO_APP_CLIENT_ID` en cada contenedor. Configurar ambos con valores reales para que la validación de cliente esté activa.
+- Parking/Incidents: `DB_URL`, `DB_USER`, `DB_PASSWORD` por separado. Maintenance: `MAINTENANCE_DB_URL`, `MAINTENANCE_DB_USERNAME`, `MAINTENANCE_DB_PASSWORD`, en `.saba-maintenance.env` fuera del repositorio.
+- PostgreSQL: conexión con TLS; Maintenance utiliza un rol con acceso a su esquema y sin permisos efectivos sobre Parking/equipos. RLS en las tablas de equipo y mantenimiento según las migraciones; verificar privilegios también en las tablas restantes. No exponer la contraseña PostgreSQL en Android.
+- Red: TLS mediante Caddy, SSH restringido, puertos de negocio internos. No desactivar validación TLS.
+- Firma: mantener `.jks` y archivo de propiedades fuera de Git; respaldo cifrado y acceso limitado.
 
-## 1.2 Gestión de sesiones
+No publicar cuentas de prueba, contraseñas, archivos `.env` reales ni JWT. Entregar configuración privada al responsable autorizado por un canal seguro y rotar las credenciales que hayan quedado expuestas, incluso si fueron eliminadas del último commit.
 
-La aplicación utiliza modelos de dominio relacionados con los usuarios y las sesiones, como LoginSession, SessionUser, Session y Token.
+## 4. Comprobaciones de seguridad
 
-La documentación definitiva deberá explicar cómo se conserva la sesión, cómo se comprueba su vigencia y qué información se elimina al cerrar sesión.
+Probar sin token (401), con token caducado/ID token (401), con token válido pero rol insuficiente (403), usuario sin grupo válido (403) y con cada perfil autorizado. Probar también rutas directas de servicios dentro de una red controlada; esconder botones no constituye seguridad. Ver [pruebas](TESTING.md).
 
-## 1.3 Consideraciones de seguridad
+## 5. Límites y producción
 
-- Evitar almacenar contraseñas en texto plano.
-- No incluir credenciales privadas en el repositorio.
-- Proteger los tokens de autenticación.
-- Utilizar conexiones HTTPS para transmitir información sensible.
-- Comprobar que los servicios protegidos validen las credenciales correspondientes.
-
-# 2. Amazon Cognito y seguridad del backend
-
-**No se creará un microservicio `auth`.** La pantalla de Login y el flujo Cognito con Authorization Code + PKCE seguirán perteneciendo a Android. Lo único que necesita el backend es **validar y autorizar** las solicitudes que reciba.
-
-Flujo esperado:
-
-1. SABA obtiene un **access token** de Cognito.
-2. Retrofit envía `Authorization: Bearer <token>` al BFF.
-3. El BFF valida la autenticidad y vigencia del token y, cuando delega, transmite el token necesario al microservicio correspondiente.
-4. El microservicio también verifica el JWT y aplica sus reglas de autorización antes de permitir operaciones sensibles.
-5. Las solicitudes inválidas o no autorizadas reciben códigos de error apropiados; no se ejecutan operaciones protegidas.
-
-Se propone **Spring Security OAuth2 Resource Server** para validar firma, emisor, expiración y los claims pertinentes de tokens Cognito. La configuración deberá ajustarse al User Pool real, sin publicar secretos. La validación de autorización debe considerar también permisos y recursos, no solo que la firma del JWT sea válida.
-
-# 3. Configuración y seguridad: variables de entorno
-
-Se mantuvieron las credenciales fuera de Git y del código fuente. En EC2 se utilizaron tres archivos `.env` bajo `springboot/deploy/`, referenciados por `env_file` de Docker Compose:
-
-| Archivo | Variables relevantes | Uso |
-| --- | --- | --- |
-| `deploy/parking.env` | `DB_URL`, `DB_USER`, `DB_PASSWORD`, `COGNITO_ISSUER_URI`, `COGNITO_APP_CLIENT_ID` | Conexión a PostgreSQL Parking y validación Cognito |
-| `deploy/incidents.env` | `DB_URL`, `DB_USER`, `DB_PASSWORD`, `COGNITO_ISSUER_URI`, `COGNITO_APP_CLIENT_ID` | Conexión a PostgreSQL Incidents y validación Cognito |
-| `deploy/bff.env` | `COGNITO_ISSUER_URI`, `COGNITO_APP_CLIENT_ID` | Validación Cognito en BFF |
-| `compose.yaml` | `PARKING_SERVICE_URL=http://parking:8081`, `INCIDENTS_SERVICE_URL=http://incidents:8082` | Descubrimiento de servicios en la red Docker |
-
-Para Incidents también se estableció `PARKING_SERVICE_URL=http://parking:8081` para su cliente HTTP interno. Los archivos de entorno se crearon con permisos restrictivos (`chmod 600`) y se excluyeron del control de versiones en la copia del repositorio de EC2.
-
-**Nunca** se deben subir al repositorio contraseñas de Supabase, tokens de sesión, claves privadas ni archivos `.env` reales. Los valores de este capítulo se presentan únicamente como nombres de variables y URL no secretas.
-
-### Flujo de seguridad del access token
-
-1. Android abre el flujo **Cognito Authorization Code + PKCE** e inicia sesión.
-2. Cognito entrega un **access token**; la aplicación lo conserva mediante su gestor de sesión existente.
-3. `RemoteDataSource` / Retrofit llama a `https://52-54-22-213.sslip.io/` enviando `Authorization: Bearer <token>`.
-4. Caddy termina HTTPS y reenvía la solicitud al BFF; no sustituye la validación del JWT.
-5. El BFF valida el token mediante su configuración de Cognito y delega la solicitud con `RestClient`, propagando la autorización al microservicio correspondiente.
-6. El microservicio también valida la credencial según su configuración de seguridad, ejecuta el flujo CSR y accede a su propia base de datos.
-
-Un `401 Unauthorized` sin token es **esperado**, no una caída del servidor. Por sí solo comprueba que se llega a una ruta protegida, pero **no** demuestra que un token real funcione ni que la base de datos responda.
-
-**Operación de infraestructura:** [DEPLOYMENT.md](DEPLOYMENT.md). Los apartados de gestión de sesión y autorización por recurso que permanecen pendientes no se consideran comprobados.
+El login antiguo está disponible solo en debug tras el ajuste release. No tratarlo como mecanismo empresarial. Antes de un piloto real, revisar aislamiento por organización, auditoría, minimización de datos, gestión de usuarios, backups y procedimiento de rotación. Esta documentación no certifica una auditoría de seguridad externa.

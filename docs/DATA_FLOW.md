@@ -1,33 +1,26 @@
 # SABA: Flujo de datos y sincronización
 
-- [SABA: Flujo de datos y sincronización](#saba-flujo-de-datos-y-sincronización)
-- [1. Flujo general](#1-flujo-general)
-- [2. Integración con Room y sincronización](#2-integración-con-room-y-sincronización)
+## 1. Flujo general
 
+1. El Screen recibe eventos y muestra `UiState`.
+2. ViewModel valida campos y coordina la operación en corrutinas.
+3. RepositoryImpl delega al DataSource correspondiente; los mappers separan modelos de dominio, entidades y DTO.
+4. Ruta remota: Retrofit adjunta access token y llama al BFF HTTPS; Caddy reenvía al BFF, RestClient deriva a Parking, Incidents o Maintenance.
+5. Controller → Service → ServiceImpl → Repository JPA → PostgreSQL. El servicio aplica autorización y reglas; Incidents/Maintenance consultan Parking por HTTP cuando necesitan el catálogo.
+6. La respuesta vuelve a Retrofit, repositorio y ViewModel; StateFlow publica estado actualizado y Compose recompone. Los errores se reflejan en UI sin convertirlos en éxito.
 
-# 1. Flujo general
+## 2. Room y reconciliación
 
-En [ARCHITECTURE.md](ARCHITECTURE.md) se define el flujo unidireccional de UI → ViewModel → Repository → fuentes de datos y el retorno reactivo mediante Flow/StateFlow. Room conserva los datos locales; Retrofit comunica Android con el BFF. El diseño no implica una cola de escritura offline ni sincronización bidireccional comprobada.
+La caché remota de Parking usa `remoteId` diferenciado del ID SQLite. `ParkingRepositoryImpl` obtiene y valida el snapshot antes de reconciliarlo en una operación coordinada: actualiza registros remotos, retira los que ya no aparecen según la política de caché y conserva datos estrictamente locales. Si la consulta falla no borra la caché anterior. La revisión del servidor permite detectar edición obsoleta. Un fallo de caché posterior a una escritura remota exitosa no debe inducir a repetir el alta.
 
-Para el diagrama completo Android → BFF → microservicios, consultar [ARCHITECTURE.md](ARCHITECTURE.md).
+Equipos, incidencias y mantenimiento remoto se consultan mediante sus contratos REST y el estado de interfaz. No se promete una copia persistente íntegra ni un sistema general de escritura offline con reintentos. Los registros Room de mantenimiento/evidencia pertenecen al flujo local; la programación remota utiliza su propio modelo.
 
-# 2. Integración con Room y sincronización
+## 3. Ejemplos
 
-El backend no reemplazará `ParkingRepositoryImpl.kt`, `ParkingRemoteDataSource.kt` ni la persistencia local de Android.
+- **Alta de estacionamiento:** ADMIN envía datos validados → Parking persiste → respuesta con identidad y revisión → caché y estado actualizado.
+- **Incidencia:** trabajador selecciona parking y equipo remoto → Incidents verifica vínculo mediante Parking → guarda ticket → vuelve la respuesta. Si hay fallo de red, comprobar el ticket antes de repetir.
+- **Mantención:** ADMIN/Jefe programa con `clientKey` → Maintenance valida equipo → persiste tarea → trabajador inicia y completa con revisión → se crea siguiente ocurrencia cuando corresponde.
 
-Actualmente el repositorio Android puede solicitar estacionamientos remotos, convertirlos en entidades de caché y guardarlos con `ParkingLocalDataSource`. También dispone de acciones remotas para crear, renombrar, cambiar activación y eliminar estacionamientos. Cuando se implemente el BFF, esas operaciones seguirán usando los contratos del capítulo 9, cambiando únicamente la dirección remota y el contrato si fuera estrictamente necesario.
+## 4. Verificación y límites
 
-Se deberá definir y probar:
-
-- Lectura remota y actualización de caché Room.
-- Respuesta visible cuando el servidor no está disponible.
-- Actualización de la caché después de un CRUD exitoso.
-- Conflictos de edición mediante `revision`.
-- Integridad de incidentes asociados al eliminar estacionamientos.
-- Comportamiento de las modificaciones hechas sin conexión.
-
-**Advertencia:** tener caché de lectura no implica disponer de una cola de sincronización offline ni de sincronización bidireccional automática; eso requeriría diseñarse y probarse explícitamente.
-
-**Flujos observados:** [API_ENDPOINTS.md](API_ENDPOINTS.md)
-
-**Persistencia reactiva:** [DATABASE.md](DATABASE.md).
+Confirmar persistencia remota desde otro dispositivo/sesión limpia, Postman autenticado o consulta de BD. Cerrar/reabrir una app por sí solo también puede mostrar caché local. El cierre de sesión no borra datos de Supabase. Probar red caída, conflictos 409, sesión vencida y cambio de perfil; no asumir autorización por el hecho de tener datos en caché. Véase [API_ENDPOINTS.md](API_ENDPOINTS.md), [DATABASE.md](DATABASE.md) y [SECURITY.md](SECURITY.md).

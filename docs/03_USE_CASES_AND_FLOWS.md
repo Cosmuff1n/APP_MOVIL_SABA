@@ -1,31 +1,36 @@
 # SABA: Casos de uso y flujos
 
-- [SABA: Casos de uso y flujos](#saba-casos-de-uso-y-flujos)
-- [1. Historias de usuario y criterios de aceptación](#1-historias-de-usuario-y-criterios-de-aceptación)
-    - [HU-01: Estado operacional \[MVP\]](#hu-01-estado-operacional-mvp)
-    - [HU-02: Estado operacional \[MVP\]](#hu-02-estado-operacional-mvp)
-    - [HU-03: Incidentes \[MVP\]](#hu-03-incidentes-mvp)
-    - [HU-04: Incidentes \[MVP\]](#hu-04-incidentes-mvp)
-    - [HU-05: Procedimientos \[MVP\]](#hu-05-procedimientos-mvp)
-  - [HU-06: Directorio \[MVP\]](#hu-06-directorio-mvp)
-    - [HU-07: Mantenimiento \[Posterior\]](#hu-07-mantenimiento-posterior)
-    - [HU-08: Incidentes \[MVP\]](#hu-08-incidentes-mvp)
-    - [HU-09: Incidentes \[MVP\]](#hu-09-incidentes-mvp)
-    - [HU-10: Alertas \[Posterior\]](#hu-10-alertas-posterior)
-    - [HU-11: Indicadores \[Posterior\]](#hu-11-indicadores-posterior)
-    - [HU-12: Mantenimiento \[Posterior\]](#hu-12-mantenimiento-posterior)
-    - [HU-13: Login y Registro \[MVP\]](#hu-13-login-y-registro-mvp)
-    - [HU-14: Selector de Usuario  \[Posterior\]](#hu-14-selector-de-usuario--posterior)
-- [2. Funcionalidades y pantallas](#2-funcionalidades-y-pantallas)
-    - [Describir cada funcionalidad, sus formularios, validaciones, navegación y comportamiento esperado.](#describir-cada-funcionalidad-sus-formularios-validaciones-navegación-y-comportamiento-esperado)
-  - [2.1 Pantalla de Login](#21-pantalla-de-login)
-  - [2.2 Gestión de incidentes](#22-gestión-de-incidentes)
-  - [2.3 Pantalla de Guías](#23-pantalla-de-guías)
-  - [2.4 Pantalla de Mantenciones](#24-pantalla-de-mantenciones)
-  - [2.5 Pantalla Home](#25-pantalla-home)
+## 1. Flujos de la versión 3.0.0
 
+| Caso | Actor autorizado | Flujo y resultado |
+|---|---|---|
+| Acceder | Todos | Login Cognito → perfil desde grupos → Home; sin grupo único no hay permisos remotos. |
+| Consultar parking | Cuatro perfiles | Seleccionar estacionamiento → consultar plazas y estado disponible; cliente sin módulos internos. |
+| Administrar parking | ADMIN | Formulario → validar nombre/capacidad → POST o PATCH → refrescar; DELETE con revisión y restricciones de integridad. |
+| Administrar equipos | ADMIN | Elegir parking → Revisar equipos → registrar/editar estado → persistencia remota; retiro lógico con revisión. |
+| Consultar equipos | Trabajadores | Elegir parking → consultar catálogo/estado. |
+| Reportar incidencia | Trabajadores | Elegir parking y equipo remoto → tipo, descripción y estado → POST → ticket e historial. |
+| Editar/resolver incidencia | Trabajadores | Abrir ticket pendiente → actualizar datos o documentar resolución → PUT → historial; no reabrir resuelto. |
+| Programar mantenimiento | ADMIN/Jefe | Elegir equipo activo → título, fecha, intervalo, notas → POST con UUID → PENDING. |
+| Ejecutar mantenimiento | Trabajadores | Abrir tarea pendiente → iniciar → completar con revisiones actuales; si recurrente y equipo activo, verificar siguiente tarea. |
+| Cancelar / archivar | ADMIN/Jefe para cancelar; ADMIN para archivar | Aplicar reglas de estado y revisión; conservar historial físico en PostgreSQL. |
+| Consultar guías | Trabajadores | Abrir procedimiento → revisar pasos → marcador de soporte si corresponde. |
+| Gestionar datos locales | ADMIN según UI | Operaciones Room de demostración; no confundir con CRUD remoto. |
+| Cerrar sesión | Todos | Limpiar sesión y regresar al acceso; datos remotos permanecen. |
 
-> Las historias, criterios y flujos conservan su carácter propuesto o esperado; no equivalen a una certificación de implementación.
+## 2. Pantallas y validaciones
+
+Home prioriza Revisar equipos antes de Gestionar incidencias. El flujo operativo requiere estacionamiento y equipo existentes para los módulos remotos. Los estados de carga, lista vacía, error y éxito deben distinguirse. Los formularios de estacionamiento validan capacidad, los de equipos nombre/tipo/estado, los de incidencias vínculos y descripción, y los de mantenimiento fecha e intervalo. La revisión del servidor evita sobrescribir modificaciones concurrentes en los contratos que la exponen.
+
+Login release ofrece Cognito; el formulario de acceso local se conserva solo en debug. Guías y mantención local incluyen recursos nativos; selector multimedia local no implica subida remota. Si AWS no está disponible, no ofrecer una escritura remota como exitosa; usar datos locales disponibles cuando corresponda.
+
+## 3. Secuencia de demostración recomendada
+
+ADMIN crea parking/equipo de prueba; Jefe reporta incidencia y programa mantenimiento; equipo de mantención consulta/resuelve la incidencia y ejecuta mantenimiento; CUSTOMER consulta parking sin acceso a rutas internas. Verificar persistencia con segunda sesión o consulta remota y comprobar una operación denegada. Usar registros de prueba autorizados, no datos reales.
+
+## 4. Historias de usuario del levantamiento original
+
+Los IDs HU se conservan para trazabilidad. Sus criterios son históricos/propuestos; las funciones efectivas son las descritas arriba. En particular, mantenimiento programado ya existe; evidencia remota, alertas push, reportes formales, directorio completo y selector multicuenta siguen sin acreditarse. No interpretar "MVP" o "Posterior" como resultado actual.
 
 # 1. Historias de usuario y criterios de aceptación
 
@@ -122,208 +127,4 @@ Como [cualquier empleado], quiero poder cambiar facilmente de usuario en caso de
 
 - Criterio propuesto: Poder cambiar de usuario (logearse con otra cuenta en caso que la 2da cuenta no este logeada) a la app mediante un botón en la UI.
 
-# 2. Funcionalidades y pantallas
-
-### Describir cada funcionalidad, sus formularios, validaciones, navegación y comportamiento esperado.
-
-La aplicación SABA dispone de diferentes módulos orientados a la supervisión tecnológica de estacionamientos, gestión de incidentes y consulta de información operacional.
-
-Cada funcionalidad se encuentra organizada en su propio módulo de interfaz, siguiendo la arquitectura establecida para el proyecto.
-
-## 2.1 Pantalla de Login
-
-**Archivos relacionados:**
-
-- ui/login/LoginScreen.kt
-- ui/login/LoginViewModel.kt
-- ui/login/LoginUiState.kt
-- auth/CognitoAuthManager.kt
-
-**Descripción:**
-
-El módulo de inicio de sesión permite autenticar a los usuarios para acceder a las funcionalidades de SABA.
-
-La aplicación contempla dos mecanismos de acceso:
-
-- **Autenticación remota:** mediante Amazon Cognito, utilizando el flujo Authorization Code con PKCE.
-- **Acceso local:** mediante datos almacenados en Room, según lo contemplado en los requerimientos del proyecto. Su funcionamiento específico debe verificarse en la implementación actual.
-
-**Flujo de funcionamiento:**
-
-1. El usuario accede a la pantalla de Login.
-2. Selecciona el método de autenticación (local o Cognito).
-3. El sistema procesa las credenciales mediante el método seleccionado.
-4. Si la autenticación es exitosa, el usuario logra entrar.
-5. El usuario accede a la pantalla Home.
-
-**Validaciones:**
-
-- Verificar que la autenticación haya finalizado correctamente.
-- Evitar el acceso a pantallas protegidas sin una sesión válida.
-- Mostrar mensajes de error cuando falle la autenticación.
-
-## 2.2 Gestión de incidentes
-
-**Archivos relacionados:**
-
-- ui/incidents/IncidentScreen.kt
-- ui/incidents/IncidentViewModel.kt
-- ui/incidents/IncidentUiState.kt
-
-**Descripción:**
-
-Este módulo permite registrar, consultar y gestionar incidentes tecnológicos que afectan a los estacionamientos.
-
-**Funcionalidades previstas:**
-
-- Consultar incidentes registrados.
-- Registrar un nuevo incidente.
-- Asociar incidentes a estacionamientos y servicios.
-- Consultar el estado de atención.
-- Adjuntar evidencia fotográfica o audiovisual.
-- Registrar actividades de resolución.
-- Validar el cierre de incidentes.
-
-**Flujo esperado:**
-
-1. El usuario ingresa al módulo de incidentes.
-2. Consulta los incidentes existentes o inicia un nuevo registro.
-3. Completa el formulario con la información correspondiente.
-4. El sistema valida los datos ingresados.
-5. Se registra el incidente mediante el repositorio correspondiente.
-
-**Validaciones propuestas:**
-
-- Verificar los campos obligatorios.
-- Comprobar que exista un estacionamiento seleccionado.
-- Evitar registros con información insuficiente.
-- Informar errores de almacenamiento o comunicación.
-
-## 2.3 Pantalla de Guías
-
-**Archivos relacionados:**
-
-- ui/guides/GuidesScreen.kt
-- ui/guides/GuidesViewModel.kt
-- ui/guides/GuidesUiState.kt
-
-**Descripción:**
-
-El módulo de Guías y Procedimientos tiene como objetivo facilitar el acceso a instrucciones de diagnóstico y primera atención ante problemas tecnológicos presentes en los estacionamientos.
-Su propósito es orientar a los trabajadores durante la identificación y atención inicial de fallas, reduciendo la dependencia del personal especializado para consultas básicas.
-
-**Funcionalidades previstas:**
-
--  Consultar guías y procedimientos técnicos.
--  Identificar procedimientos relacionados con servicios o equipos tecnológicos.
--  Acceder a instrucciones de diagnóstico inicial.
--  Consultar recomendaciones para la primera atención de incidentes.
--  Facilitar la identificación de situaciones que requieren asistencia técnica especializada.
--  Contactar al número de soporte técnico
-
-
-**Flujo de funcionamiento:**
-
-1.  El usuario ingresa a la pantalla de Guías.
-2.  Consulta las guías o procedimientos disponibles.
-3.  Selecciona la guía relacionada con el problema identificado.
-4.  Visualiza las instrucciones y recomendaciones.
-5.  Utiliza la información para orientar el diagnóstico inicial o solicitar asistencia especializada.
-6.  (Opcional) Puede llamar al número de contacto de soporte técnico para asistencia detallada de persona a persona.
-
-
-**Consideraciones funcionales:**
-
--  Presentar las instrucciones de manera clara y ordenada.
--  Permitir una navegación sencilla entre los procedimientos.
--  Diferenciar las acciones de diagnóstico inicial de aquellas que requieren personal autorizado.
--  Informar cuando no exista un procedimiento disponible para el problema consultado.
--  Agregar permisos al boton de llamada
-
-
-## 2.4 Pantalla de Mantenciones
-
-**Archivos relacionados:**
-
-- ui/maintenance/MaintenanceScreen.kt
-- ui/maintenance/MaintenanceViewModel.kt
-- ui/maintenance/MaintenanceUiState.kt
-
-**Descripción:**
-
-El módulo de Mantenciones tiene como objetivo permitir a los trabajadores consultar, registrar y realizar seguimiento de las actividades de mantenimiento preventivo de los equipos tecnológicos presentes en los estacionamientos.
-Su propósito es facilitar el control de las intervenciones realizadas, mantener un historial de los trabajos ejecutados y conservar evidencias que permitan verificar el cumplimiento de las tareas de mantenimiento.
-
-**Funcionalidades previstas:**
-
--  Consultar las mantenciones registradas.
--  Registrar nuevas actividades de mantenimiento.
--  Asociar cada mantención a un equipo o servicio tecnológico.
--  Registrar fechas y descripciones de las intervenciones.
--  Adjuntar evidencia de las actividades realizadas.
--  Consultar el historial de mantenciones.
--  Generar reportes de las actividades ejecutadas.
-
-
-
-**Flujo de funcionamiento:**
-
-1.  El usuario ingresa a la pantalla de Mantenciones.
-2.  Consulta las mantenciones existentes o selecciona la opción para registrar una nueva.
-3.  Selecciona el equipo intervenido e ingresa los detalles de la actividad.
-4.  El sistema valida los datos ingresados y registra la información.
-5.  El usuario puede consultar posteriormente el historial de las intervenciones.
-
-
-
-**Validaciones:**
-
--  Verificar que los campos obligatorios estén completos.
--  Comprobar que se haya seleccionado un equipo válido.
--  Validar que las fechas ingresadas sean correctas.
--  Evitar registros incompletos.
--  Informar errores durante el almacenamiento de información.
-
-
-## 2.5 Pantalla Home
-
-**Archivos relacionados:**
-
-- ui/home/HomeScreen.kt
-- ui/home/HomeViewModel.kt
-- ui/home/HomeUiState.kt
-
-**Descripción:**
-
-La pantalla Home constituye la interfaz principal de SABA, desde la cual el usuario puede acceder a las distintas funcionalidades disponibles dentro de la aplicación.
-Su propósito es proporcionar un punto de acceso centralizado a los módulos del sistema y facilitar la consulta de información operacional relevante para los trabajadores.
-
-**Funcionalidades previstas:**
-
--  Presentar la interfaz principal después del inicio de sesión.
--  Facilitar la navegación hacia las funcionalidades de la aplicación.
--  Permitir el acceso a los módulos de Incidencias, Guías y Mantenciones, según las opciones habilitadas.
--  Proporcionar acceso a información general de los estacionamientos y sus servicios.
--  Facilitar la consulta del estado operacional cuando esa información se encuentre disponible.
-
-
-**Flujo de funcionamiento:**
-
-1.  El usuario inicia sesión correctamente.
-2.  La aplicación presenta la pantalla Home.
-3.  El usuario visualiza las opciones y la información disponible.
-4.  Selecciona el módulo al que desea acceder.
-5.  La aplicación navega a la pantalla correspondiente.
-
-
-**Validaciones:**
-
--  Comprobar que el usuario tenga una sesión válida para acceder a la pantalla.
--  Mostrar correctamente las opciones de navegación disponibles.
--  Evitar la navegación hacia rutas inexistentes.
--  Gestionar los estados de carga y error cuando se consulte información operacional.
--  Mantener una presentación clara y organizada de los elementos de la interfaz.
-
-**Flujos relacionados:** 
-- [Flujo técnico de datos](DATA_FLOW.md)
-- [Despliegue y flujos remotos observados](DEPLOYMENT.md)
+Referencias: [Alcance](01_SCOPE_AND_REQUIREMENTS.md), [Reglas](02_BUSINESS_RULES.md), [API](API_ENDPOINTS.md), [Diseño](DESIGN_SYSTEM.md).

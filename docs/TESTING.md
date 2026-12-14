@@ -1,72 +1,67 @@
 # SABA: Pruebas y verificación
 
-- [SABA: Pruebas y verificación](#saba-pruebas-y-verificación)
-- [1. Pruebas y verificación](#1-pruebas-y-verificación)
-    - [Detallar herramientas, casos de prueba, resultados y cobertura real obtenida.](#detallar-herramientas-casos-de-prueba-resultados-y-cobertura-real-obtenida)
-- [2. Herramientas\*\*](#2-herramientas)
-- [3. Componentes que se probarán\*\*](#3-componentes-que-se-probarán)
-- [4. Casos de prueba\*\*](#4-casos-de-prueba)
-- [5. Resultados y cobertura\*\*](#5-resultados-y-cobertura)
-- [6. Pruebas y criterios de aceptación](#6-pruebas-y-criterios-de-aceptación)
+## 1. Herramientas y alcance
 
+Android usa JUnit, MockK, corrutinas de prueba, Robolectric y Compose UI Test. Gradle habilita cobertura unitaria en debug; backend usa pruebas Java/Spring Boot, Mockito y pruebas de integración según servicio. La existencia de un archivo de prueba no acredita su ejecución ni cobertura.
 
-# 1. Pruebas y verificación
+## 2. Suites existentes (ejemplos verificables en el código)
 
-### Detallar herramientas, casos de prueba, resultados y cobertura real obtenida.
+| Área | Ejemplos |
+|---|---|
+| Roles / sesión | `AppRoleTest`, `SessionUserTest`, `ProfileUiPolicyTest` |
+| Home / parking | `HomeScreenComposeTest`, `RemoteParkingFormViewModelTest`, `ParkingCacheReconciliationTest`, `ParkingRoomCacheIntegrationTest` |
+| Equipos | `EquipmentRepositoryTest`, `EquipmentUiStateTest` |
+| Incidencias | `RemoteIncidentReportTest`, `IncidentRemoteEditTest`, `RemoteIncidentCreationRepositoryTest` |
+| Maintenance | `ScheduledMaintenanceViewModelTest`, `ScheduledMaintenanceRepositoryTest` |
+| Parking backend | `ParkingControllerTest`, `ParkingServiceImplTest`, `EquipmentServiceIntegrationTest`, `EquipmentRbacHttpTest` |
+| Incidents backend | `IncidentControllerTest`, `IncidentServiceImplTest`, `IncidentRepositoryIntegrationTest`, `ParkingClientImplTest` |
+| Maintenance backend | `MaintenanceRulesTest`, `ScheduledMaintenanceIntegrationTest`, `MaintenanceDirectRbacTest`, `ParkingClientHttpTest` |
+| BFF | `BffControllerTest`, `RbacHttpTest`, `MaintenanceBffRbacTest`, `MaintenanceClientForwardingTest` |
 
-La aplicación deberá incorporar pruebas unitarias destinadas a comprobar el funcionamiento correcto de sus componentes lógicos.
+## 3. Ejecución desde la raíz (PowerShell)
 
-# 2. Herramientas**
+```powershell
+.\gradlew.bat --no-daemon --max-workers=1 :app:testDebugUnitTest
+.\gradlew.bat --no-daemon --max-workers=1 :app:testDebugUnitTest --tests "*HomeScreenComposeTest"
+.\springboot\parking\gradlew.bat -p springboot/parking --no-daemon --max-workers=1 test
+.\springboot\incidents\gradlew.bat -p springboot/incidents --no-daemon --max-workers=1 test
+.\springboot\maintenance\gradlew.bat -p springboot/maintenance --no-daemon --max-workers=1 test
+.\springboot\bff\gradlew.bat -p springboot/bff --no-daemon --max-workers=1 test
+```
 
-Se contempla utilizar JUnit como framework de pruebas, complementándolo con herramientas de simulación de dependencias como MockK cuando sea necesario.
+Preparar SDK/variables Android y Java 26 para backend. Ejecutar secuencialmente si hay poca RAM; revisar si las pruebas de integración requieren configuración adicional. Los reportes de tareas `test` se encuentran bajo `build/reports/tests/` del módulo. En Android, el reporte corresponde a `testDebugUnitTest`. Consultar las tareas disponibles con `tasks --all` antes de solicitar un reporte de cobertura específico. No confundir porcentaje de pruebas aprobadas con cobertura de líneas/ramas.
 
-# 3. Componentes que se probarán**
+## 4. Casos de aceptación y regresión
 
-| **Componente**           | **Prueba propuesta**                                             |
-| ------------------------ | ---------------------------------------------------------------- |
-| `LoginViewModel`         | Comprobar el tratamiento de resultados de autenticación.         |
-| `IncidentViewModel`      | Verificar validaciones y actualización de estado.                |
-| `IncidentRepositoryImpl` | Verificar el comportamiento ante respuestas correctas y errores. |
-| `ParkingRepositoryImpl`  | Verificar consultas de estacionamientos.                         |
-| Mappers                  | Comprobar transformaciones entre modelos.                        |
+| ID | Caso | Resultado esperado |
+|---|---|---|
+| PU-01 | Login inválido o token vencido | Error controlado / 401 |
+| PU-02 | Capacidad negativa o libres > total | Rechazo y feedback |
+| PU-03 | Equipo de otro parking en incidencia | Rechazo de vínculo |
+| PU-04 | Red caída | Error controlado, caché anterior no invalidada |
+| PU-05 | Cliente consulta equipos/incidencias | 403 incluso por acceso directo |
+| PU-06 | Revisión obsoleta de parking/equipo/maintenance | Conflicto y recarga |
+| PU-07 | Incidencia resuelta | No reabrir/editar |
+| PU-08 | Alta Maintenance con mismo UUID y datos | Recuperar registro existente |
+| PU-09 | Completar mantenimiento recurrente | Sucesor válido sin duplicados |
+| PU-10 | Reiniciar app y consultar desde otra sesión | Datos remotos conservados |
+| PU-11 | Cambio de perfil y sesión | No reutilizar autorización previa |
+| PU-12 | APK firmado instalado | Arranque, login y flujos principales |
 
-# 4. Casos de prueba**
+Para una demostración unitaria: identificar una prueba existente, explicar Arrange/Act/Assert, dependencia simulada, expectativa y resultado. Ejecutar el test real en lugar de presentar una captura como evidencia única.
 
-Cada prueba deberá documentarse con un identificador, el comportamiento esperado y el resultado obtenido.
+## 5. Resultados conocidos y pendientes
 
-| **ID** | **Caso**                                  | **Resultado esperado**                                       |
-| ------ | ----------------------------------------- | ------------------------------------------------------------ |
-| PU-01  | Autenticación fallida                     | Presentar un estado de error.                                |
-| PU-02  | Registro de incidente con datos inválidos | Rechazar la operación.                                       |
-| PU-03  | Consulta de incidentes exitosa            | Entregar los registros correspondientes.                     |
-| PU-04  | Error de conexión con el servidor         | Gestionar el fallo sin cerrar inesperadamente la aplicación. |
+- El 11 de diciembre de 2026 Maintenance inició en EC2, conectó a PostgreSQL y aplicó Flyway V1 correctamente. El equipo informó persistencia funcional y la instalación de la release 3.0.0 en teléfono.
+- Se generaron APK y AAB firmados según el equipo. Esto no certifica que todas las suites posteriores al parche 08/10A hayan sido ejecutadas.
+- No se adjunta reporte final consolidado de tests ni cobertura verificada; registrar los resultados del commit entregado antes de declarar aceptación completa. No se inventa porcentaje de cobertura.
+- Validar selección multimedia local, marcador nativo, modo oscuro y errores en dispositivo. No hay API pública de datos independiente acreditada en el código revisado; Cognito es proveedor de identidad y no sustituye automáticamente ese requisito de la pauta.
 
-# 5. Resultados y cobertura**
+## 6. Firma y verificación del APK
 
-Una vez ejecutadas las pruebas, se incorporará un resumen con:
+```powershell
+.\gradlew.bat --no-daemon --max-workers=1 :app:assembleRelease
+.\gradlew.bat --no-daemon --max-workers=1 :app:bundleRelease
+```
 
-- Número total de pruebas ejecutadas.
-- Cantidad de pruebas exitosas y fallidas.
-- Porcentaje de cobertura obtenido.
-- Problemas detectados.
-- Correcciones realizadas.
-
-El porcentaje deberá respaldarse mediante un reporte generado por la herramienta de cobertura utilizada.
-
-# 6. Pruebas y criterios de aceptación
-
-Para las pruebas del backend de SABA se propone utilizar **JUnit**, **Mockito** para dependencias simuladas, pruebas de controladores e integración y **JaCoCo** para reportes de cobertura, de acuerdo con los componentes reales.
-
-| Nivel | Qué comprobar |
-| --- | --- |
-| `ServiceImpl` | Reglas y validaciones: éxito, recurso inexistente, revisión obsoleta, fallo de Client. |
-| `Repository` / JPA | Persistencia, consultas y restricciones con una base de datos de prueba. |
-| `Controller` | Rutas, validación de solicitudes, códigos HTTP y errores. |
-| `Client` | Solicitudes a rutas internas, propagación de token, manejo de respuestas fallidas y tiempos de espera. |
-| BFF | Ruteo a servicios, contratos expuestos a Retrofit y propagación de errores. |
-| Integración extremo a extremo | Android → Retrofit → BFF → MS → BD y retorno a la interfaz; comportamiento con Room. |
-| Seguridad | Rechazo de token inválido, caducado o sin permisos adecuados. |
-
-**Un componente se marcará como terminado solamente cuando compile, se ejecute y supere las verificaciones indicadas**, no por la mera existencia de su archivo.
-
-**Validación observada en AWS:** [DEPLOYMENT.md](DEPLOYMENT.md). No se han añadido cifras de cobertura ni resultados que no figuren en el informe fuente.
+Usar `apksigner verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk` desde Android SDK Build Tools (ajustar ruta). Instalar con `adb install` el APK. Si la firma es distinta, hacer respaldo de datos locales y desinstalar versión previa antes de instalar; no compartir la clave de firma.
